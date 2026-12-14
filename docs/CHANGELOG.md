@@ -1,5 +1,14 @@
 # Changelog
 
+## A walk without chores (2026-12-14)
+
+- Added optional Wander only mode. Gathering and building stop while exploration, open trails and rituals remain available.
+- The wind follows a cached grid of walkable ground that respects walls, water and decorations. The route refreshes when blockers change.
+- Split settings into World, Sound, Play and Saves. Added four lighting shortcuts, a clean PNG capture, and an option to return to automatic quality.
+- Clear held input on blur, menus and travel. Keep an open poem when checking settings or field notes.
+- Show failed saves, preserve unreadable saves and allow local JSON export and confirmed import. Checksums catch accidental changes. The existing save version remains compatible.
+
+
 ## Following the wind (2026-12-14)
 
 - Bold in every season. Fixed a blocked view at the gate, cleared winter lily pads, and restored live animation of finds and decorations.

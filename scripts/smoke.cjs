@@ -148,8 +148,11 @@ async function run(name, contextOpts, drive, { needMove = true, query = '' } = {
     if (home.s.bamboo !== before.s.bamboo) throw new Error('bamboo did not come home');
     console.log(`   journey: home by map with ${home.s.bamboo} bamboo`);
     await page.evaluate(() => { window.__topSpeed = 0; setInterval(() => { window.__topSpeed = Math.max(window.__topSpeed, window.__mb.speed); }, 50); });
+    // Check actual movement after returning home, not the distance between the two maps.
+    const arrival = await page.evaluate(() => window.__mb.pos.z);
     await page.keyboard.down('KeyS');
-    await page.waitForTimeout(4000);
+    await page.waitForFunction(z => window.__mb.pos.z > z + 0.5 && window.__topSpeed > 1,
+      arrival, { polling: 200, timeout: 60000 });
     await page.keyboard.up('KeyS');
   }, { query: LIGHT });
   // Phase 5: choose autumn, look at the season's find, decorate (F opens the mode; a lantern placed with the

@@ -28,12 +28,20 @@ export class InputController {
   constructor(surface: HTMLElement, private readonly stickEl: HTMLElement, private readonly knobEl: HTMLElement) {
     window.addEventListener('keydown', (e) => this.keyDown(e));
     window.addEventListener('keyup', (e) => this.keys.delete(actionCode(e.code, this.bindings)));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => this.reset());
     surface.addEventListener('wheel', (e) => { e.preventDefault(); this.onZoom?.(e.deltaY > 0 ? 1 : -1); }, { passive: false });
     surface.addEventListener('pointerdown', (e) => this.pointerDown(e));
     window.addEventListener('pointermove', (e) => this.pointerMove(e));
     window.addEventListener('pointerup', (e) => this.pointerUp(e));
     window.addEventListener('pointercancel', (e) => this.pointerUp(e));
+  }
+
+  reset(): void {
+    this.keys.clear();
+    this.contextQueued = false;
+    this.touches.clear();
+    this.pinch = null;
+    this.releaseStick();
   }
 
   /** Called by the on-screen context button. */

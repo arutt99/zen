@@ -1,3 +1,5 @@
+import { Trail } from './sim/trail';
+import { setupBackups, download } from './ui/files';
 import { KEY_ACTIONS, readKeys } from './data/keys';
 import { Wind } from './render/wind';
 import { windTarget } from './sim/wind';
@@ -145,6 +147,7 @@ function boot(): void {
   let caretaker = new CaretakerView(characterOf(save.settings.character));
   const cam = new FollowCamera(engine.camera);
   const wind = new Wind();
+  let trail: Trail;
   const windBtn = $('wind');
   let guide: Proximate | null = null;
   const fx = new Fx(engine.quality.ambient > 0.6 ? 900 : 500);
@@ -614,9 +617,10 @@ function boot(): void {
     }
   };
   const showBook = (on: boolean) => {
+    if (on && (travelling || mapOpen)) return;
     bookOpen = on;
     bookEl.classList.toggle('show', on);
-    if (on) { drawBook(); audio.play('page'); }
+    if (on) { input.reset(); drawBook(); audio.play('page'); }
   };
   $('book-btn').addEventListener('click', (e) => { e.stopPropagation(); showBook(!bookOpen); });
   $('book-close').addEventListener('click', (e) => { e.stopPropagation(); showBook(false); });
@@ -700,6 +704,8 @@ function boot(): void {
     const here = place, hereWorld = world;
     // Placed decorations are solid too (the solid ones); the loop reads this again when they change.
     loop = new CoreLoop(place, { walkable: (x, z) => hereWorld.walkable(x, z), get solids() { return [...hereWorld.solids, ...decorationBlockers(state.decorations, here.id)]; } }, state, at);
+    trail = new Trail(place.halfW, place.halfH);
+    loop.wandering = save.settings.wander;
     loop.onLeave = (e) => leave(e);
     walker = loop.walker;
     if (face) walker.heading = Math.atan2(face.x - at.x, face.z - at.z);
@@ -738,6 +744,7 @@ function boot(): void {
   let travelling = false;
   const travel = (to: PlaceId, arrival: Arrival) => {
     if (travelling) return;
+    input.reset();
     travelling = true;
     if (sitting) stand();
     if (tea > 0) endTea();
@@ -773,7 +780,9 @@ function boot(): void {
 
   // --- save: facts only (plan 9.2). Every deposit is written at once, so closing the tab mid-deposit
   // keeps exactly what was delivered; gathering is written within a second; and on hide (phones).
+  let restoring = false;
   const persist = () => {
+    if (restoring) return;
     save.at = { place: place.id, x: Math.round(walker.x * 100) / 100, z: Math.round(walker.z * 100) / 100 };
     const facts = state.toFacts();
     save.satchel = facts.satchel;
@@ -782,7 +791,12 @@ function boot(): void {
     save.places = facts.places;
     save.decorations = facts.decorations;
     save.styles = facts.styles;
-    writeSave(store, save);
+    // Never overwrite an unreadable or newer save with a fresh game.
+    const saved = !recovered && writeSave(store, save);
+    $('save-warning').hidden = saved;
+    $('storage-status').textContent = saved ? 'Saved in this browser.'
+      : recovered ? 'The existing save could not be read. It has been left untouched. Download a backup to keep this session.'
+      : 'Browser storage is unavailable. Download a backup before leaving.';
     dirty = false;
   };
 
@@ -864,7 +878,46 @@ function boot(): void {
   const menu = $('menu');
   const qualitySel = $('quality') as HTMLSelectElement;
   const soundSel = $('sound') as HTMLSelectElement;
-  qualitySel.value = engine.qualityId;
+  qualitySel.value = save.settings.quality;
+  setupBackups(() => { persist(); return save; }, data => {
+    if (!isPlace(data.at.place) || !writeSave(store, data)) return false;
+    restoring = true; // pagehide and visibilitychange must not put the old game back
+    location.reload();
+    return true;
+  });
+  const wanderToggle = $('wander') as HTMLInputElement;
+  const setWander = (on: boolean) => {
+    loop.wandering = wanderToggle.checked = save.settings.wander = on;
+    document.body.classList.toggle('wander', on);
+    $('wandering').hidden = !on;
+  };
+  setWander(save.settings.wander);
+  wanderToggle.onchange = () => { setWander(wanderToggle.checked); persist(); };
+  $('wandering').onclick = () => { setWander(false); persist(); };
+  const tabs = Array.from(menu.querySelectorAll<HTMLButtonElement>('[data-page]'));
+  const selectPage = (name: string) => {
+    for (const tab of tabs) {
+      const active = tab.dataset.page === name;
+      tab.setAttribute('aria-pressed', String(active));
+      $(tab.dataset.page!).hidden = !active;
+    }
+    menu.querySelector('.panel')!.scrollTop = 0;
+  };
+  for (const tab of tabs) tab.onclick = () => selectPage(tab.dataset.page!);
+  selectPage('valley');
+  let photoPending = false;
+  $('photo').onclick = () => {
+    $('photo-status').textContent = 'Framing the landscape…';
+    photoPending = true;
+  };
+  for (const button of menu.querySelectorAll<HTMLButtonElement>('[data-hour]')) {
+    button.onclick = () => {
+      save.settings.time = { mode: 'fixed', at: MOMENTS[button.dataset.hour as keyof typeof MOMENTS] };
+      showTime();
+      updateLight(0, true);
+      persist();
+    };
+  }
   soundSel.value = save.settings.sound ? 'on' : 'off';
   // Camera and caretaker size are decided (A2: camera A, A3: Medium). An older save that picked a trial
   // option that no longer exists falls back to the decided one.
@@ -959,7 +1012,7 @@ function boot(): void {
     if (mapOpen) { showMap(false); return; }
     if (bookOpen) { showBook(false); return; }
     if (decorating && !menu.classList.contains('show')) { setDecorating(false); return; }
-    menu.classList.toggle('show'); audio.play('click'); if (menu.classList.contains('show')) showTime();
+    menu.classList.toggle('show'); audio.play('click'); if (menu.classList.contains('show')) { input.reset(); showTime(); persist(); }
   };
   $('menu-btn').addEventListener('click', toggleMenu);
   $('menu-close').addEventListener('click', toggleMenu);
@@ -979,9 +1032,8 @@ function boot(): void {
   };
   input.onZoom = (dir) => cam.toggleZoom(dir);
   qualitySel.addEventListener('change', () => {
-    const t = qualitySel.value as QualityTier;
-    save.settings.quality = t;
-    setTier(t);
+    save.settings.quality = qualitySel.value as SaveData['settings']['quality'];
+    setTier(tierFor(save));
     persist();
   });
   for (const id of ['music', 'effects', 'ambience'] as const) {
@@ -1012,7 +1064,7 @@ function boot(): void {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) persist();
+    if (document.hidden) { input.reset(); persist(); }
     audio.suspend(document.hidden);
   });
   window.addEventListener('pagehide', persist);
@@ -1213,7 +1265,7 @@ function boot(): void {
       if (intent.contextPressed) travelPick();
       contextBtn.classList.remove('show');
       chip.textContent = '';
-    } else if (travelling || bookOpen) {
+    } else if (travelling || bookOpen || menu.classList.contains('show')) {
       contextBtn.classList.remove('show');
       chip.textContent = '';
     } else if (decorating && !menu.classList.contains('show')) {
@@ -1241,7 +1293,7 @@ function boot(): void {
       if (intent.contextPressed && target && target.kind === 'context') (target as ContextTarget).act();
     }
     // Words close when the caretaker walks away from them.
-    if (reading && target?.id !== `words:${reading}` && !travelling) showWords(null);
+    if (reading && !bookOpen && !menu.classList.contains('show') && target?.id !== `words:${reading}` && !travelling) showWords(null);
     // The path lanterns go out at dawn, ready to be lit again at dusk. Where no one lights them by hand
     // (the grove has no hall), they light themselves at dusk once restored.
     const night = duringTime(RITUALS.light_lanterns.during, dayT);
@@ -1297,13 +1349,14 @@ function boot(): void {
     updateLight(dt);
     focus.set(walker.x, y, walker.z);
     cam.update(dt, focus, walker.vx, walker.vz);
+    const workHints = !loop.wandering && !photoPending && !sitting && tea <= 0;
     for (const v of nodeViews) {
       // The ring fades in from 7 m and out again once the caretaker is working the node.
       const d = Math.hypot(v.node.x - walker.x, v.node.z - walker.z);
       v.hint = Math.max(0, Math.min(1, (7 - d) / 3)) * (d < v.node.def.radius ? 0.3 : 1);
-      v.update(dt, time);
+      v.update(dt, time, workHints);
     }
-    for (const b of buildings.values()) b.update(dt, time);
+    for (const b of buildings.values()) b.update(dt, time, workHints);
     for (const [id, b] of buildings) siteShades.set(id, b.groundShade);
     stage.setSiteShades(siteShades);
     if (rich()) {
@@ -1323,12 +1376,21 @@ function boot(): void {
     windBtn.hidden = !nearby || !wandering;
     if (windBtn.getAttribute('aria-pressed') !== String(!!guide)) windBtn.setAttribute('aria-pressed', String(!!guide));
     const glint = nearby && Math.hypot(nearby.x - walker.x, nearby.z - walker.z) < 4 ? nearby : null;
-    wind.update(guide ? walker : glint ?? walker, wandering ? guide ?? glint : null, h, time, pixelScale, cam.reduced);
+    const route = guide && wandering ? trail.route(walker, guide, loop.area) : [];
+    wind.update(walker, wandering && !photoPending ? guide ?? glint : null, h, time, pixelScale, cam.reduced, route);
     mist.update(dt, mistTarget, pixelScale);
     stage.setFogDensity(stage.baseFog * (1 + (place.mist.fogBoost - 1) * mist.amount));
     fx.update(dt, time, pixelScale);
     stage.update(time);
     engine.render(dt, time);
+    if (photoPending) {
+      photoPending = false;
+      const filename = 'Moss-and-Bell-' + place.id + '-' + season + '.png';
+      canvas.toBlob(blob => {
+        $('photo-status').textContent = blob ? 'Photo ready.' : 'Unable to capture this view.';
+        if (blob) download(blob, filename);
+      });
+    }
 
     const scale = governor.sample(dt, engine.renderScale, walker.speed < 0.1);
     if (scale !== null) engine.setRenderScale(scale);
@@ -1360,6 +1422,8 @@ function boot(): void {
 
   // A tiny handle for the browser smoke test and for poking at things in devtools.
   (window as unknown as { __mb: unknown }).__mb = {
+    get wandering() { return loop.wandering; },
+    get trail() { return guide ? trail.route(walker, guide, loop.area) : []; },
     get guide() { return guide?.id ?? null; },
     get fps() { return fps; },
     get pos() { return { x: walker.x, z: walker.z }; },

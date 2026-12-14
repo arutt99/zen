@@ -165,6 +165,39 @@
   .contrast .words,.contrast .cost,.contrast #intro.show { background:#fff; color:black; text-shadow:none; }
   .large #chip,.large .context,.large .words,.large .words.poem #words-lines,.large .cost,.large .cost .name,.large .book .pages { font-size:21px; }
   .reduced * { transition:none!important; animation:none!important; }
+  #menu .panel { width:min(440px,94vw); padding:16px 22px; }
+  #menu header, #menu nav, #light-picks { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+  #menu header { position:sticky; top:-16px; background:var(--paper); padding:4px 0; z-index:1; }
+  #menu button { padding:0 10px; border:1px solid #baac8977; border-radius:12px; background:#fff9eb; color:var(--ink); font-size:14px; }
+  #menu nav { margin:6px 0 12px; }
+  #menu nav button, #light-picks button { flex:1; padding:0 4px; }
+  #menu nav button[aria-pressed=true], #menu .primary, #menu #menu-close { background:#20473f; color:#fff2cc; }
+  #menu #menu-close { margin:0; width:44px; border-radius:50%; }
+  #menu .primary, #menu #restore { width:100%; margin-top:10px; }
+  #menu summary { cursor:pointer; padding:12px 0; }
+  #menu [role=status] { font-size:14px; }
+  #wandering, #save-warning { position:absolute; bottom:14px; left:calc(14px + env(safe-area-inset-left)); border-radius:18px; background:#183934ed; border:1px solid #f6dc9d99; color:#fff5d9; padding:12px; pointer-events:auto; }
+  #save-warning { bottom:65px; pointer-events:none; background:#732e22; }
+  .wander .satchel { display:none; }
+  .wander #wandering { bottom:auto; top:calc(13px + env(safe-area-inset-top)); }
+  #intro:has(~ #words.show) { opacity:0; }
+  @media(max-height:500px) {
+    #menu .panel { width:min(710px,94vw); padding:8px 18px; max-height:calc(100dvh - 16px); }
+    #menu header { top:-8px; padding:0; }
+    #menu nav { margin:3px 0; }
+    #menu label { margin:2px 0; }
+    #menu .note { margin:0; }
+    #menu #photo { margin:0; }
+    #menu #photo-status { margin:3px 0; }
+    #menu #photo-status:empty { display:none; }
+    #valley:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; column-gap:20px; }
+    #valley > :nth-child(-n+5) { grid-column:1; }
+    #valley > :nth-child(n+6) { grid-column:2; }
+    #valley > :nth-child(6) { grid-row:1; }
+    #valley > :nth-child(7) { grid-row:2 / 4; }
+    #valley > :nth-child(8) { grid-row:4; }
+    #valley > :nth-child(9) { grid-row:5; }
+  }
 </style>
 </head>
 <body>
@@ -187,16 +220,35 @@
   <button class="rot" id="decor-rot" aria-label="Turn" hidden>⟳</button>
   <button class="context" id="context-btn">Sit</button>
   <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+  <button id="wandering" hidden>Wandering · Resume work</button>
+  <div id="save-warning" role="alert" hidden>Autosave paused · See Saves</div>
   <div id="debug"></div>
 </div>
 <div id="menu" role="dialog" aria-label="Settings">
   <div class="panel">
-    <h2 style="margin:0 0 8px">Settings</h2>
-    <label>Quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+    <header><h2>Moss &amp; Bell</h2><button id="menu-close" aria-label="Close settings">✕</button></header>
+    <nav aria-label="Settings pages"><button data-page="valley">World</button><button data-page="soundscape">Sound</button><button data-page="controls">Play</button><button data-page="files">Saves</button></nav>
+    <section id="valley">
+    <label>Wander only <input type="checkbox" id="wander"></label>
+    <p class="note">Leave trees and building sites untouched as you explore.</p>
+    <label>Season <select id="season-mode"></select></label>
+    <p class="note">Now: <span id="season-now"></span></p>
+    <label>Hemisphere <select id="hemisphere"><option value="north">Northern</option><option value="south">Southern</option></select></label>
+    <label>Time <select id="time-mode"><option value="clock">Follow my clock</option><option value="day">Always day</option><option value="fixed">Choose</option></select></label>
+    <label class="range"><input type="range" id="time-at" min="0" max="999" step="1"><span id="time-label"></span></label>
+    <div id="light-picks"><button data-hour="dawn">Dawn</button><button data-hour="golden">Golden hour</button><button data-hour="dusk">Dusk</button><button data-hour="night">Night</button></div>
+    <button class="primary" id="photo">Save a landscape photo</button>
+    <p id="photo-status" role="status"></p>
+    </section>
+    <section id="soundscape" hidden>
     <label>Sound <select id="sound"><option value="on">On</option><option value="off">Off</option></select></label>
     <label class="range">Music <input type="range" id="music"></label>
     <label class="range">Nature <input type="range" id="ambience"></label>
     <label class="range">Effects <input type="range" id="effects"></label>
+    <p class="guide">Melodies from your field notes return as you walk. Sit for a while to hear the music slow down.</p>
+    </section>
+    <section id="controls" hidden>
+    <label>Quality <select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
     <label>Gentle camera &amp; less motion <input type="checkbox" id="reduced"></label>
     <label>High contrast prompts <input type="checkbox" id="contrast"></label>
     <label>Large print <input type="checkbox" id="large"></label>
@@ -207,17 +259,21 @@
       <label>Caretaker <select id="character"></select></label>
       <label>Building kit <select id="kit"></select></label>
     </div>
-    <label>Season <select id="season-mode"></select></label>
-    <p class="note">Now: <span id="season-now"></span></p>
-    <label>Hemisphere <select id="hemisphere"><option value="north">Northern</option><option value="south">Southern</option></select></label>
-    <label>Time <select id="time-mode"><option value="clock">Follow my clock</option><option value="day">Always day</option><option value="fixed">Choose</option></select></label>
-    <label class="range"><input type="range" id="time-at" min="0" max="999" step="1"><span id="time-label"></span></label>
     <details><summary>Keyboard controls</summary>
       <p class="note">Choosing a letter already in use swaps the two keys.</p>
       <div id="keys"></div><button id="reset-keys">Reset keys</button>
     </details>
     <p class="guide">Walk close to gather and build. Tap the wind or press <span id="listen-key">L</span> to follow a glimmer. Read or look with <span id="action-key">E</span> or the round prompt.</p>
-    <button id="menu-close">Close</button>
+    </section>
+    <section id="files" hidden>
+      <p id="storage-status" role="status"></p>
+      <p>Keep a copy before switching browsers or devices. A backup includes your world, field notes and settings.</p>
+      <button class="primary" id="backup">Download backup</button>
+      <button id="restore">Restore from a file</button>
+      <input type="file" id="backup-file" hidden accept=".json,application/json">
+      <p id="backup-status" role="status"></p>
+    </section>
+
   </div>
 </div>
 <div class="travel" id="travel" role="dialog" aria-label="Travel map">

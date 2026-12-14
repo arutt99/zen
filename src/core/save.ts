@@ -14,6 +14,7 @@ export interface SaveSettings {
   sound: boolean;
   keys: Record<string, string>;
   mix: { music: number; effects: number; ambience: number };
+  wander: boolean;
   reduced: boolean;
   contrast: boolean;
   large: boolean;
@@ -78,7 +79,7 @@ export function freshSave(): SaveData {
     decorations: [],
     styles: {},
     settings: {
-      quality: 'auto', sound: true, keys: {}, mix: { music: 0.72, effects: 1, ambience: 1 }, reduced: false, contrast: false, large: false, camera: 'a', scale: 'm', look: 'lanternfallplus', character: 'chibi', kit: 'timber', time: { mode: 'clock', at: 0.5 },
+      quality: 'auto', sound: true, keys: {}, mix: { music: 0.72, effects: 1, ambience: 1 }, wander: false, reduced: false, contrast: false, large: false, camera: 'a', scale: 'm', look: 'lanternfallplus', character: 'chibi', kit: 'timber', time: { mode: 'clock', at: 0.5 },
       season: { mode: 'calendar', pick: 'spring' }, hemisphere: 'north',
     },
   };
@@ -219,6 +220,7 @@ export function parseSave(raw: string | null): { data: SaveData; recovered: stri
         quality: quality === 'low' || quality === 'medium' || quality === 'high' || quality === 'ultra' ? quality : 'auto',
         keys: readKeys(settings?.keys),
         mix: { music: volume('music'), effects: volume('effects'), ambience: volume('ambience') },
+        wander: settings?.wander === true,
         reduced: settings?.reduced === true,
         contrast: settings?.contrast === true,
         large: settings?.large === true,

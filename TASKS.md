@@ -361,6 +361,9 @@ with three candidate palettes side by side; no palette is locked and nothing els
 - [~] (carried over) PC frame rate in Lanternfall+ — open, not blocking
 
 ### Exploration playtest • 2026-12-14
+- [x] Route guide lights around obstacles in both restored places. Rebuild the route when solid props change.
+- [x] Enable optional wandering, lighting shortcuts, clean landscape captures, local backup and restore.
+- [ ] Check the route through a heavily decorated garden, photo downloads and backup transfer on physical devices.
 - [x] Use Bold throughout and remove the trial menu. Clear the foreground at the gate and retire winter lily pads.
 - [x] Follow the wind to a discovery, hear it in the score and replay it from Field notes.
 - [x] Persist the mixer, keyboard layout and accessibility options. Animate seasonal finds and decoration changes.

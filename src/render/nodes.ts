@@ -136,7 +136,7 @@ export abstract class NodeView {
   /** Sets each part's target from the node's current state. */
   protected abstract targets(): void;
 
-  update(dt: number, time: number): void {
+  update(dt: number, time: number, hints = true): void {
     this.targets();
     for (const p of this.parts) {
       // Shrinking is a touch quicker than growing, so a swing reads at once and regrowth feels slow.
@@ -147,7 +147,7 @@ export abstract class NodeView {
     }
     const a = damp(this.ringMat.uniforms.uAlpha!.value as number, this.node.units > 0 ? this.hint : 0, 4, dt);
     this.ringMat.uniforms.uAlpha!.value = a;
-    this.ring.visible = a > 0.01;
+    this.ring.visible = hints && a > 0.01;
     this.shake = Math.max(0, this.shake - dt * 3);
     const k = this.shake * this.shake;
     this.root.rotation.x = Math.sin(time * 38) * 0.035 * k;
@@ -217,8 +217,8 @@ export class TreeView extends NodeView {
     this.notches.forEach((p, i) => { p.target = i < cuts ? 1 : 0; });
   }
 
-  override update(dt: number, time: number): void {
-    super.update(dt, time);
+  override update(dt: number, time: number, hints = true): void {
+    super.update(dt, time, hints);
     // The whole crown shrinks a little as it thins, and a regrowing tree starts small.
     this.canopy.scale.setScalar(damp(this.canopy.scale.x, 0.72 + 0.28 * this.node.fullness, 2.5, dt));
   }

@@ -1269,7 +1269,7 @@ export class BuildingView {
     return this.parts.every((p) => p.built);
   }
 
-  update(dt: number, time: number): void {
+  update(dt: number, time: number, hints = true): void {
     let anyBuilt = false;
     for (const p of this.parts) {
       if (p.built) anyBuilt = true;
@@ -1335,13 +1335,13 @@ export class BuildingView {
     this.markerAlpha = damp(this.markerAlpha, this.complete ? 0 : 1, 1.5, dt);
     // A site gently reveals itself (plan 3.3): its marker and ghost fade in over a few seconds.
     this.reveal = damp(this.reveal, this.open ? 1 : 0, 0.7, dt);
-    this.marker.visible = this.markerAlpha * this.reveal > 0.01;
+    this.marker.visible = hints && this.markerAlpha * this.reveal > 0.01;
     const u = this.markerMat.uniforms;
     u.uAlpha.value = this.markerAlpha * this.reveal;
     u.uTime.value = time;
     u.uActive.value = damp(u.uActive.value as number, this.active ? 1 : 0, 6, dt);
     this.ghostMat.opacity = (0.22 * this.markerAlpha + 0.02) * this.reveal;
-    for (const p of this.parts) if (this.reveal < 0.02) p.ghost.visible = false;
+    for (const p of this.parts) if (!hints || this.reveal < 0.02) p.ghost.visible = false;
   }
 
   /**
