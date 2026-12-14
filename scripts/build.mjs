@@ -26,6 +26,9 @@ async function assemble(js) {
     .replace('<script>/*BUNDLE*/</script>', () => `<script>${safeJs}</script>`);
   await mkdir(path.join(root, 'dist'), { recursive: true });
   await writeFile(path.join(root, 'dist/index.html'), out);
+  if (process.argv.includes('--retreat')) {
+    await writeFile(path.join(root,'dist/Moss-and-Bell-Tending.html'),out.replace('<html lang="en">','<html lang="en" data-retreat="1">'));
+  }
   return out.length;
 }
 

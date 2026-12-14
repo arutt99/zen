@@ -1,7 +1,9 @@
 # Tasks
 
 **Current checkpoint • Phase 5 playtest** (2026-12-14). The owner picked Bold for all four seasons.
-The two-place exploration build includes optional musical discoveries and quality-of-life improvements.
+The two-place exploration build includes optional musical discoveries, seasonal tending and a separate temple retreat.
+- [x] Tap or hold to tend paths, gardens and restored buildings. Save partial strokes and refresh loose cover on demand.
+- [ ] Playtest the stroke rhythm and sound mix with headphones and a physical phone or controller. Check the hall steps, snowbanks and the return to the original valley.
 The gate below still needs hands-on confirmation. Phase 4 was accepted on 2026-11-11.
 
 The owner reported the Phase 0 and Phase 1 gate checks passed on their phone and PC (2026-11-10).
@@ -361,6 +363,9 @@ with three candidate palettes side by side; no palette is locked and nothing els
 - [~] (carried over) PC frame rate in Lanternfall+ — open, not blocking
 
 ### Exploration playtest • 2026-12-14
+- [x] Route guide lights around obstacles in both restored places. Rebuild the route when solid props change.
+- [x] Enable optional wandering, lighting shortcuts, clean landscape captures, local backup and restore.
+- [ ] Check the route through a heavily decorated garden, photo downloads and backup transfer on physical devices.
 - [x] Use Bold throughout and remove the trial menu. Clear the foreground at the gate and retire winter lily pads.
 - [x] Follow the wind to a discovery, hear it in the score and replay it from Field notes.
 - [x] Persist the mixer, keyboard layout and accessibility options. Animate seasonal finds and decoration changes.

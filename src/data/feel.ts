@@ -66,3 +66,6 @@ export const SCALE_OPTIONS: ScaleOption[] = [
 
 /** Camera ease-out when a building completes (plan 3.3): extra distance, and how long it lasts. */
 export const COMPLETION_CAMERA = { pullBack: 1.45, seconds: 3.5 };
+
+// Wind guides follow the walkable floor, with a small margin for the caretaker.
+export const WIND_GRID = { step: 0.45, clearance: 0.06, arrival: 1.12 };

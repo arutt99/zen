@@ -1,3 +1,8 @@
+import { patches, tasks, type Tool } from './data/tending';
+import { Tending, strokeTime } from './sim/tending';
+import { TendingView } from './render/tending';
+import { Trail } from './sim/trail';
+import { setupBackups, download } from './ui/files';
 import { KEY_ACTIONS, readKeys } from './data/keys';
 import { Wind } from './render/wind';
 import { windTarget } from './sim/wind';
@@ -26,7 +31,7 @@ import { staticLamps } from './render/rich';
 import { duringTime, RITUALS, type RitualDef } from './data/rituals';
 import { ARRIVALS, OPENING, WORDS } from './data/words';
 import { FrameSmoother, ResolutionGovernor } from './core/pacing';
-import { browserStore, loadSave, writeSave, type SaveData } from './core/save';
+import { browserStore, retreatStore, loadSave, writeSave, type SaveData } from './core/save';
 import { BEAT_SECONDS, MATERIALS, NODE_KINDS, SATCHEL_CAP, type MaterialId } from './data/gathering';
 import { CAMERA_OPTIONS, SCALE_OPTIONS } from './data/feel';
 import { PLACE_IDS, PLACES, type Arrival, type ExitDef, type PlaceDef, type PlaceId } from './data/places';
@@ -96,7 +101,8 @@ function boot(): void {
     if (__DEV__) { showBootError(problems.join('\n')); return; }
   }
 
-  const store = browserStore();
+  const retreat = (new URLSearchParams(location.search).get('retreat') ?? document.documentElement.dataset.retreat) === '1';
+  const store = retreat ? retreatStore(browserStore()) : browserStore();
   const { data: save, recovered } = loadSave(store);
   if (recovered) console.warn(`[save] started fresh: ${recovered}`);
   void navigator.storage?.persist?.().catch(() => undefined);
@@ -124,9 +130,20 @@ function boot(): void {
 
   // --- the facts: one GameState for every place (the satchel travels; a site may wait on another place)
   const allPlaces = PLACE_IDS.map((id) => PLACES[id]);
+  const firstVisit = save.at.place === '';
+  if (retreat && firstVisit) {
+    save.opened = true;
+    save.at = {place:'home_valley',x:-1.48,z:-8.84};
+    save.places = [...PLACE_IDS];
+    save.settings.time.mode = 'day';
+    save.settings.season = {mode:'fixed',pick:'autumn'};
+    for (const p of allPlaces) for (const site of p.sites) {
+      save.deposits[site.id] = {...buildingCost(BUILDINGS[site.building])};
+      save.styles[site.id] = 'temple';
+    }
+  }
   const state = new GameState(allPlaces, save);
   const isPlace = (id: string): id is PlaceId => (PLACE_IDS as readonly string[]).includes(id);
-  const firstVisit = save.at.place === '';
   // Where to start: the saved place and spot if it still stands up; else that place's way in; else home.
   const startPlace: PlaceId = isPlace(save.at.place) ? save.at.place : 'home_valley';
 
@@ -145,6 +162,7 @@ function boot(): void {
   let caretaker = new CaretakerView(characterOf(save.settings.character));
   const cam = new FollowCamera(engine.camera);
   const wind = new Wind();
+  let trail: Trail;
   const windBtn = $('wind');
   let guide: Proximate | null = null;
   const fx = new Fx(engine.quality.ambient > 0.6 ? 900 : 500);
@@ -247,6 +265,74 @@ function boot(): void {
   let lanternsLit = false;
   const siteShades = new Map<string, number>();
 
+  let tending = false, heldPointer: number | null = null;
+  let chores: Tending, careView: TendingView;
+  let stroke: { tool: Tool; phase: number; duration:number } | undefined;
+  const toolSelect = $<HTMLSelectElement>('tool');
+  const strokeBtn = $('stroke');
+  const rebuildCare = () => {
+    careView?.dispose();
+    chores = new Tending(patches(place,season,done,state.styles),save.care);
+    careView = new TendingView(chores,h,world.waterLevel);
+    stage.scene.add(careView.group);
+    toolSelect.replaceChildren(new Option('Auto tool',''));
+    for (const tool of new Set(chores.patches.map(p => tasks[p.task][1]))) toolSelect.add(new Option(tool,tool));
+  };
+  const setTending = (on:boolean) => {
+    if (on === tending || (on && (travelling || bookOpen || mapOpen || sitting || tea>0 || menu.classList.contains('show')))) return;
+    if (on) { setDecorating(false); showWords(null); guide = null; }
+    tending = cam.tending = on;
+    audio.setMix(on ? {...save.settings.mix, music:save.settings.mix.music*0.68} : save.settings.mix);
+    input.reset();
+    stroke = undefined;
+    heldPointer = null;
+    document.body.classList.toggle('tending',on);
+    $('tend-bar').hidden = !on;
+    $('tend').hidden = on;
+  };
+  $('tend').onclick = () => setTending(true);
+  $('finish-tend').onclick = () => setTending(false);
+  toolSelect.onchange = () => { chores.tool = toolSelect.value as Tool || null; toolSelect.blur(); };
+  $('breeze').onclick = () => {
+    chores.breeze();
+    chores.tool = null;
+    toolSelect.value = '';
+    audio.play('rustle',0.65,0.65);
+    persist();
+  };
+  strokeBtn.onpointerdown = e => {
+    if (heldPointer !== null || e.button !== 0) return;
+    strokeBtn.setPointerCapture(e.pointerId);
+    heldPointer = e.pointerId;
+    input.pressContext();
+  };
+  strokeBtn.onlostpointercapture = strokeBtn.onpointerup = strokeBtn.onpointercancel = e => {
+    if (e.pointerId === heldPointer) heldPointer = null;
+  };
+  strokeBtn.onclick = e => { if (e.detail === 0) input.pressContext(); };
+  window.addEventListener('blur', () => { heldPointer = null; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) heldPointer = null; });
+  const tendFrame = (dt:number,pressed:boolean) => {
+    const target = chores.nearest(walker.x,walker.z,Date.now());
+    const patch = target?.patch;
+    if (stroke && (stroke.phase += dt/stroke.duration) >= 1) stroke = undefined;
+    if (patch && walker.speed < 0.6) walker.heading = Math.atan2(patch.x-walker.x,patch.z-walker.z);
+    if (chores.stroke(patch,dt,pressed,input.contextHeld || heldPointer!==null) && patch) {
+      const [,tool,sound] = tasks[patch.task];
+      stroke = {tool,phase:0,duration:strokeTime(patch)};
+      audio.play(sound);
+      persist();
+      if (patch.id === 'grove_wind_shrine_steps' && save.care[patch.id]?.strokes === patch.strokes) {
+        window.setTimeout(() => { if (place.id === 'bamboo_grove') audio.play('bell',0.27,0.75); },1650);
+      }
+    }
+    const next = target ?? chores.hint(walker.x,walker.z);
+    const prompt = input.lastKind === 'keyboard' ? 'Hold Space' : input.lastKind === 'gamepad' ? 'Hold Ⓐ' : 'Hold';
+    const label = target ? prompt+' · '+target.label : next ? 'Follow lights · '+next.label : 'All clear';
+    if (strokeBtn.textContent !== label) strokeBtn.textContent = label;
+    return next;
+  };
+
   const level = () => restoration(place, state.deposits);
   const doneAll = () => completedAll(state.siteBuilding, state.deposits);
   const buildingAt = (id: BuildingId) => { const site = loop.sites.find((s) => s.def.id === id); return site ? { site, view: buildings.get(site.id)! } : null; };
@@ -264,6 +350,7 @@ function boot(): void {
   /** Re-derives everything that follows from the facts (plan 9.2), easing the world toward it. */
   const refreshRestoration = () => {
     done = doneAll();
+    rebuildCare();
     lvl = level();
     for (const it of growthItems) growth.setTarget(it.id, growthTarget(it.id));
     for (const s of loop.sites) buildings.get(s.id)!.open = siteOpen(s.def, done, state.deposits[s.id]);
@@ -286,7 +373,7 @@ function boot(): void {
     }
   };
   const placeActors = (): THREE.Object3D[] => [...nodeViews.map((v) => v.root), ...[...buildings.values()].map((b) => b.root), ...animals.map((d) => d.root), growth.group, findLayer.group, decorLayer.group, ghost, mist.points];
-  const actors = (): THREE.Object3D[] => [caretaker.root, wind.points, fx.group, ...placeActors()];
+  const actors = (): THREE.Object3D[] => [careView.group, caretaker.root, wind.points, fx.group, ...placeActors()];
   const addActors = () => { for (const a of actors()) stage.scene.add(a); };
   const removeActors = () => { for (const a of actors()) a.removeFromParent(); };
 
@@ -424,6 +511,7 @@ function boot(): void {
     }
   };
   const showMap = (on: boolean) => {
+    if (on) setTending(false);
     mapOpen = on;
     travelEl.classList.toggle('show', on);
     if (on) {
@@ -487,6 +575,7 @@ function boot(): void {
   const setDecorating = (on: boolean) => {
     if (on && !canDecorateHere()) return;
     if (decorating === on) return;
+    if (on) setTending(false);
     decorating = on;
     document.body.classList.toggle('decorating', on);
     if (on) { if (sitting) stand(); showWords(null); drawTray(); }
@@ -542,6 +631,7 @@ function boot(): void {
     const b = new BuildingView(st.def, st.x, st.z, st.rot, h, partsBuilt(st.def, state.deposits[st.id]!), state.styleOf(st.id), loop.siteOpen(st));
     b.onTock = (at) => tock(at);
     buildings.set(siteId, b);
+    rebuildCare();
     stage.scene.add(b.root);
     fx.settle(new THREE.Vector3(st.x, h(st.x, st.z) + 0.6, st.z));
     audio.play('reveal');
@@ -614,9 +704,11 @@ function boot(): void {
     }
   };
   const showBook = (on: boolean) => {
+    if (on && (travelling || mapOpen)) return;
+    if (on) setTending(false);
     bookOpen = on;
     bookEl.classList.toggle('show', on);
-    if (on) { drawBook(); audio.play('page'); }
+    if (on) { input.reset(); drawBook(); audio.play('page'); }
   };
   $('book-btn').addEventListener('click', (e) => { e.stopPropagation(); showBook(!bookOpen); });
   $('book-close').addEventListener('click', (e) => { e.stopPropagation(); showBook(false); });
@@ -675,6 +767,8 @@ function boot(): void {
   const enter = (id: PlaceId, at: { x: number; z: number }, face?: { x: number; z: number }, first = false) => {
     if (!first) {
       // Tear down: the stage frees its scene's geometry, so take the shared actors out first.
+      setTending(false);
+      careView.group.removeFromParent();
       caretaker.root.removeFromParent();
       fx.group.removeFromParent();
       wind.points.removeFromParent();
@@ -700,6 +794,8 @@ function boot(): void {
     const here = place, hereWorld = world;
     // Placed decorations are solid too (the solid ones); the loop reads this again when they change.
     loop = new CoreLoop(place, { walkable: (x, z) => hereWorld.walkable(x, z), get solids() { return [...hereWorld.solids, ...decorationBlockers(state.decorations, here.id)]; } }, state, at);
+    trail = new Trail(place.halfW, place.halfH);
+    loop.wandering = save.settings.wander;
     loop.onLeave = (e) => leave(e);
     walker = loop.walker;
     if (face) walker.heading = Math.atan2(face.x - at.x, face.z - at.z);
@@ -708,6 +804,7 @@ function boot(): void {
     nodeViewById = new Map(nodeViews.map((v) => [v.node.id, v]));
     buildings = makeBuildings();
     done = doneAll();
+    rebuildCare();
     lvl = level();
     mistTarget = mistAmount(place, lvl);
     mist = new Mist(place.mist.puffs, h, preset.fog, mistTarget, place.seed + 41);
@@ -738,6 +835,7 @@ function boot(): void {
   let travelling = false;
   const travel = (to: PlaceId, arrival: Arrival) => {
     if (travelling) return;
+    input.reset();
     travelling = true;
     if (sitting) stand();
     if (tea > 0) endTea();
@@ -773,7 +871,9 @@ function boot(): void {
 
   // --- save: facts only (plan 9.2). Every deposit is written at once, so closing the tab mid-deposit
   // keeps exactly what was delivered; gathering is written within a second; and on hide (phones).
+  let restoring = false;
   const persist = () => {
+    if (restoring) return;
     save.at = { place: place.id, x: Math.round(walker.x * 100) / 100, z: Math.round(walker.z * 100) / 100 };
     const facts = state.toFacts();
     save.satchel = facts.satchel;
@@ -782,7 +882,12 @@ function boot(): void {
     save.places = facts.places;
     save.decorations = facts.decorations;
     save.styles = facts.styles;
-    writeSave(store, save);
+    // Never overwrite an unreadable or newer save with a fresh game.
+    const saved = !recovered && writeSave(store, save);
+    $('save-warning').hidden = saved;
+    $('storage-status').textContent = saved ? 'Saved in this browser.'
+      : recovered ? 'The existing save could not be read. It has been left untouched. Download a backup to keep this session.'
+      : 'Browser storage is unavailable. Download a backup before leaving.';
     dirty = false;
   };
 
@@ -850,6 +955,7 @@ function boot(): void {
     const look2 = seasonLook(DEFAULT_PALETTE, next);
     if (!force && next === season && look2 === sLook) return;
     season = next;
+    rebuildCare();
     sLook = look2;
     applySeason(sLook);
     preset = presetNow(place.daylight, dayT);
@@ -864,7 +970,46 @@ function boot(): void {
   const menu = $('menu');
   const qualitySel = $('quality') as HTMLSelectElement;
   const soundSel = $('sound') as HTMLSelectElement;
-  qualitySel.value = engine.qualityId;
+  qualitySel.value = save.settings.quality;
+  setupBackups(() => { persist(); return save; }, data => {
+    if (!isPlace(data.at.place) || !writeSave(store, data)) return false;
+    restoring = true; // pagehide and visibilitychange must not put the old game back
+    location.reload();
+    return true;
+  });
+  const wanderToggle = $('wander') as HTMLInputElement;
+  const setWander = (on: boolean) => {
+    loop.wandering = wanderToggle.checked = save.settings.wander = on;
+    document.body.classList.toggle('wander', on);
+    $('wandering').hidden = !on;
+  };
+  setWander(save.settings.wander);
+  wanderToggle.onchange = () => { setWander(wanderToggle.checked); persist(); };
+  $('wandering').onclick = () => { setWander(false); persist(); };
+  const tabs = Array.from(menu.querySelectorAll<HTMLButtonElement>('[data-page]'));
+  const selectPage = (name: string) => {
+    for (const tab of tabs) {
+      const active = tab.dataset.page === name;
+      tab.setAttribute('aria-pressed', String(active));
+      $(tab.dataset.page!).hidden = !active;
+    }
+    menu.querySelector('.panel')!.scrollTop = 0;
+  };
+  for (const tab of tabs) tab.onclick = () => selectPage(tab.dataset.page!);
+  selectPage('valley');
+  let photoPending = false;
+  $('photo').onclick = () => {
+    $('photo-status').textContent = 'Framing the landscape…';
+    photoPending = true;
+  };
+  for (const button of menu.querySelectorAll<HTMLButtonElement>('[data-hour]')) {
+    button.onclick = () => {
+      save.settings.time = { mode: 'fixed', at: MOMENTS[button.dataset.hour as keyof typeof MOMENTS] };
+      showTime();
+      updateLight(0, true);
+      persist();
+    };
+  }
   soundSel.value = save.settings.sound ? 'on' : 'off';
   // Camera and caretaker size are decided (A2: camera A, A3: Medium). An older save that picked a trial
   // option that no longer exists falls back to the decided one.
@@ -956,14 +1101,15 @@ function boot(): void {
   });
 
   const toggleMenu = () => {
+    if (tending) setTending(false);
     if (mapOpen) { showMap(false); return; }
     if (bookOpen) { showBook(false); return; }
     if (decorating && !menu.classList.contains('show')) { setDecorating(false); return; }
-    menu.classList.toggle('show'); audio.play('click'); if (menu.classList.contains('show')) showTime();
+    menu.classList.toggle('show'); audio.play('click'); if (menu.classList.contains('show')) { input.reset(); showTime(); persist(); }
   };
   $('menu-btn').addEventListener('click', toggleMenu);
   $('menu-close').addEventListener('click', toggleMenu);
-  input.onMenu = toggleMenu;
+  input.onMenu = () => tending ? setTending(false) : toggleMenu;
   const listen = () => {
     if (travelling || mapOpen || bookOpen || decorating || sitting || tea > 0 || menu.classList.contains('show')) return;
     guide = guide ? null : windTarget(contexts, state.collection, walker.x, walker.z);
@@ -971,7 +1117,8 @@ function boot(): void {
   };
   windBtn.addEventListener('click', listen);
   input.onKey = (code) => {
-    if (code === 'KeyL') listen();
+    if (code === 'KeyT') setTending(!tending);
+    if (code === 'KeyL' && !tending) listen();
     if (code === 'KeyB') { if (!mapOpen && !menu.classList.contains('show')) showBook(!bookOpen); }
     else if (code === 'KeyF') { if (!bookOpen && !mapOpen && !travelling) setDecorating(!decorating); }
     else if (code === 'KeyR') { if (decorating && pick) ghostRot += Math.PI / 4; }
@@ -979,9 +1126,8 @@ function boot(): void {
   };
   input.onZoom = (dir) => cam.toggleZoom(dir);
   qualitySel.addEventListener('change', () => {
-    const t = qualitySel.value as QualityTier;
-    save.settings.quality = t;
-    setTier(t);
+    save.settings.quality = qualitySel.value as SaveData['settings']['quality'];
+    setTier(tierFor(save));
     persist();
   });
   for (const id of ['music', 'effects', 'ambience'] as const) {
@@ -1012,7 +1158,7 @@ function boot(): void {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) persist();
+    if (document.hidden) { input.reset(); persist(); }
     audio.suspend(document.hidden);
   });
   window.addEventListener('pagehide', persist);
@@ -1143,6 +1289,28 @@ function boot(): void {
     costEl.classList.add('show');
   };
 
+  $('visit').textContent = retreat ? 'Return to my valley' : 'Visit the restored temple';
+  $('visit').onclick = () => {
+    persist();
+    const url = new URL(location.href);
+    url.searchParams.set('retreat',retreat ? '0' : '1');
+    location.assign(url.href);
+  };
+  if (retreat) {
+    $('menu').querySelector('h2')!.textContent = 'Temple retreat';
+    $('morning').hidden = false;
+    $('morning').onclick = () => {
+      for (const patch of chores.patches) delete save.care[patch.id];
+      toolSelect.value = '';
+      chores.tool = null;
+      persist();
+      toggleMenu();
+      setTending(true);
+    };
+    setTending(true);
+    if (firstVisit) persist();
+  }
+
   // The opening (plan 4.4, 4.5): chapter 1 begins at the old gate, a few lines one after another, once.
   if (!save.opened) {
     showLines(OPENING.lines, 900);
@@ -1197,6 +1365,7 @@ function boot(): void {
 
     const intent = input.poll();
     const moving = Math.hypot(intent.move.x, intent.move.z) > 0.05;
+    let careHint: Proximate | null = null;
     let target: Proximate | null = null;
     ritualBusy = Math.max(0, ritualBusy - dt);
     if (mapOpen) {
@@ -1213,9 +1382,14 @@ function boot(): void {
       if (intent.contextPressed) travelPick();
       contextBtn.classList.remove('show');
       chip.textContent = '';
-    } else if (travelling || bookOpen) {
+    } else if (travelling || bookOpen || menu.classList.contains('show')) {
       contextBtn.classList.remove('show');
       chip.textContent = '';
+    } else if (tending) {
+      loop.step(dt,intent.move,true,false);
+      contextBtn.classList.remove('show');
+      chip.textContent = '';
+      careHint = tendFrame(Math.min(0.35,rawDt),intent.contextPressed) ?? null;
     } else if (decorating && !menu.classList.contains('show')) {
       // Decorate mode: walk freely (no gathering or building), the ghost goes ahead of the caretaker.
       loop.step(dt, intent.move, true, false);
@@ -1241,7 +1415,7 @@ function boot(): void {
       if (intent.contextPressed && target && target.kind === 'context') (target as ContextTarget).act();
     }
     // Words close when the caretaker walks away from them.
-    if (reading && target?.id !== `words:${reading}` && !travelling) showWords(null);
+    if (reading && !bookOpen && !menu.classList.contains('show') && target?.id !== `words:${reading}` && !travelling) showWords(null);
     // The path lanterns go out at dawn, ready to be lit again at dusk. Where no one lights them by hand
     // (the grove has no hall), they light themselves at dusk once restored.
     const night = duringTime(RITUALS.light_lanterns.during, dayT);
@@ -1267,7 +1441,8 @@ function boot(): void {
 
     const y = world.height(walker.x, walker.z);
     const ritualWork = ritualBusy > 0 && tea <= 0 ? { kind: ritualKind, phase: (time * 1.6) % 1 } : null;
-    caretaker.update(dt, walker.x, y + (sitting ? sitting.seat : 0), walker.z, walker.heading, walker.speed, state.satchel, ritualWork ?? loop.work, !!sitting || tea > 0);
+    caretaker.update(dt, walker.x, y + (sitting ? sitting.seat : 0), walker.z, walker.heading, walker.speed, state.satchel, ritualWork ?? loop.work, !!sitting || tea > 0, stroke);
+    careView.update(Math.min(rawDt,0.35),cam.reduced);
     caretaker.root.updateMatrixWorld();
     caretaker.chest(focus2);
     shared.uFocus.value.set(focus2.x, focus2.y, focus2.z, 1);
@@ -1297,13 +1472,14 @@ function boot(): void {
     updateLight(dt);
     focus.set(walker.x, y, walker.z);
     cam.update(dt, focus, walker.vx, walker.vz);
+    const workHints = !tending && !loop.wandering && !photoPending && !sitting && tea <= 0;
     for (const v of nodeViews) {
       // The ring fades in from 7 m and out again once the caretaker is working the node.
       const d = Math.hypot(v.node.x - walker.x, v.node.z - walker.z);
       v.hint = Math.max(0, Math.min(1, (7 - d) / 3)) * (d < v.node.def.radius ? 0.3 : 1);
-      v.update(dt, time);
+      v.update(dt, time, workHints);
     }
-    for (const b of buildings.values()) b.update(dt, time);
+    for (const b of buildings.values()) b.update(dt, time, workHints);
     for (const [id, b] of buildings) siteShades.set(id, b.groundShade);
     stage.setSiteShades(siteShades);
     if (rich()) {
@@ -1317,18 +1493,31 @@ function boot(): void {
       for (let k = 0; k < LAMPS; k++) { const v = lit[k]; if (v) shared.uLamps.value[k]!.copy(v); else shared.uLamps.value[k]!.w = 0; }
     }
     const pixelScale = engine.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(engine.camera.fov) / 2));
-    const wandering = !sitting && tea <= 0 && !decorating && !travelling && !reading && !bookOpen && !mapOpen;
+    const wandering = !tending && !sitting && tea <= 0 && !decorating && !travelling && !reading && !bookOpen && !mapOpen;
     if (guide && (!guide.isAvailable() || state.collection.has(guide.id.split(':')[1]))) guide = null;
     const nearby = guide ?? windTarget(contexts, state.collection, walker.x, walker.z);
+    $('tend').hidden = !wandering || menu.classList.contains('show');
+    const tendLabel = input.lastKind === 'touch' ? 'Tend' : 'Tend · '+(input.lastKind === 'gamepad' ? 'Ⓨ' : key('T'));
+    if ($('tend-label').textContent !== tendLabel) $('tend-label').textContent = tendLabel;
     windBtn.hidden = !nearby || !wandering;
     if (windBtn.getAttribute('aria-pressed') !== String(!!guide)) windBtn.setAttribute('aria-pressed', String(!!guide));
     const glint = nearby && Math.hypot(nearby.x - walker.x, nearby.z - walker.z) < 4 ? nearby : null;
-    wind.update(guide ? walker : glint ?? walker, wandering ? guide ?? glint : null, h, time, pixelScale, cam.reduced);
+    const goal = stroke ? null : careHint ?? (wandering ? guide : null);
+    const route = goal ? trail.route(walker, goal, loop.area) : [];
+    wind.update(walker, photoPending ? null : goal ?? (wandering ? glint : null), h, time, pixelScale, cam.reduced, route);
     mist.update(dt, mistTarget, pixelScale);
     stage.setFogDensity(stage.baseFog * (1 + (place.mist.fogBoost - 1) * mist.amount));
     fx.update(dt, time, pixelScale);
     stage.update(time);
     engine.render(dt, time);
+    if (photoPending) {
+      photoPending = false;
+      const filename = 'Moss-and-Bell-' + place.id + '-' + season + '.png';
+      canvas.toBlob(blob => {
+        $('photo-status').textContent = blob ? 'Photo ready.' : 'Unable to capture this view.';
+        if (blob) download(blob, filename);
+      });
+    }
 
     const scale = governor.sample(dt, engine.renderScale, walker.speed < 0.1);
     if (scale !== null) engine.setRenderScale(scale);
@@ -1360,6 +1549,8 @@ function boot(): void {
 
   // A tiny handle for the browser smoke test and for poking at things in devtools.
   (window as unknown as { __mb: unknown }).__mb = {
+    get wandering() { return loop.wandering; },
+    get trail() { return guide ? trail.route(walker, guide, loop.area) : []; },
     get guide() { return guide?.id ?? null; },
     get fps() { return fps; },
     get pos() { return { x: walker.x, z: walker.z }; },
@@ -1460,6 +1651,9 @@ function boot(): void {
     get decorations() { return state.toFacts().decorations; },
     get styles() { return { ...state.styles }; },
     get finds() { return placeFinds.filter((f) => findTarget(f) > 0).map((f) => f.id); },
+    get tending() { return tending; },
+    get care() { return save.care; },
+    get patches() { return chores.patches; },
     get decorating() { return decorating; },
     /** Places a decoration as the game would (same checks); returns null, or why not. */
     decorate(id: string, x: number, z: number, rot = 0) {

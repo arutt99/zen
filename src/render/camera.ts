@@ -7,6 +7,7 @@ import { CAMERA_OPTIONS, COMPLETION_CAMERA, type CameraOption } from '../data/fe
 
 export class FollowCamera {
   zoom = 0;
+  tending = false;
   option: CameraOption = CAMERA_OPTIONS[0]!;
   private pos = new THREE.Vector3();
   private look = new THREE.Vector3();
@@ -64,8 +65,8 @@ export class FollowCamera {
     const m = Math.min(1, this.moment, COMPLETION_CAMERA.seconds - this.moment);
     const mk = !this.reduced && this.moment > 0 ? m * m * (3 - 2 * m) : 0;
     this.sitK = damp(this.sitK, this.sitting ? 1 : 0, 0.8, dt);
-    const pull = this.reduced ? 1 : 1 + (COMPLETION_CAMERA.pullBack - 1) * mk + 0.3 * this.sitK;
-    this.dist = damp(this.dist, z.distance * pull, 4, dt);
+    const pull = this.reduced ? 1 : 1 + (COMPLETION_CAMERA.pullBack - 1) * mk + 0.3 * this.sitK - (this.tending ? 0.23 : 0);
+    this.dist = damp(this.dist, z.distance * pull * (this.tending && !this.reduced ? 0.73 : 1), 4, dt);
     this.height = damp(this.height, z.height * pull, 4, dt);
     const lx = THREE.MathUtils.lerp(target.x + vx * (this.reduced ? 0 : z.lookAhead), this.momentAt.x, mk * 0.6);
     const lz = THREE.MathUtils.lerp(target.z + vz * (this.reduced ? 0 : z.lookAhead), this.momentAt.z, mk * 0.6);

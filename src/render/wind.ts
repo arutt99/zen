@@ -33,20 +33,19 @@ export class Wind {
     this.points.visible = false;
   }
 
-  update(from: Point, to: Point | null, height: (x: number, z: number) => number, time: number, scale: number, calm: boolean) {
+  update(from: Point, to: Point | null, height: (x: number, z: number) => number, time: number, scale: number, calm: boolean, route: readonly Point[] = []) {
     this.points.visible = !!to;
     if (!to) return;
-    const dx = to.x - from.x, dz = to.z - from.z;
-    const d = Math.max(0.01, Math.hypot(dx, dz));
     const t = calm ? 0 : time;
-    const n = Math.min(72, Math.floor(d * 3.6));
-    const y = height(from.x, from.z), end = height(to.x, to.z);
+    const end = height(to.x, to.z);
+    const n = Math.min(72, route.length * 2);
+    // Sample along the path in order. At a bend the light keeps flowing around the obstacle.
     for (let i = 0; i < n; i++) {
-      const u = ((i + t * 6) % n) / n;
-      const curl = Math.sin(u * Math.PI) * Math.sin(u * 9 - t * 1.5) * 0.58;
-      this.positions.setXYZ(i, from.x + dx*u - dz/d*curl,
-        y + (end-y)*u + 0.85 + Math.sin(u*Math.PI)*0.75 + 0.16*Math.cos(i*17+t*2),
-        from.z + dz*u + dx/d*curl);
+      const u = ((i + t * 5) % n) / n * (route.length + 1);
+      const j = Math.floor(u), k = u - j;
+      const a = route[j-1] ?? from, b = route[j] ?? to;
+      const x = a.x + (b.x - a.x)*k, z = a.z + (b.z - a.z)*k;
+      this.positions.setXYZ(i, x + 0.1*Math.sin(u+t), height(x,z) + 0.62 + 0.13*Math.cos(u+t), z);
     }
     for (let i = 0; i < 12; i++) {
       const angle = i * 2.4 + t;

@@ -17,6 +17,8 @@ export class InputController {
   bindings: Record<string, string> = {};
   private keys = new Set<string>();
   private contextQueued = false;
+  private padTendWas = false;
+  get contextHeld() { return this.padContextWas || this.keys.has("Space") || this.keys.has("Enter") || this.keys.has("KeyE"); }
   private padContextWas = false;
   private padMenuWas = false;
   private padZoomWas = false;
@@ -28,12 +30,20 @@ export class InputController {
   constructor(surface: HTMLElement, private readonly stickEl: HTMLElement, private readonly knobEl: HTMLElement) {
     window.addEventListener('keydown', (e) => this.keyDown(e));
     window.addEventListener('keyup', (e) => this.keys.delete(actionCode(e.code, this.bindings)));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => this.reset());
     surface.addEventListener('wheel', (e) => { e.preventDefault(); this.onZoom?.(e.deltaY > 0 ? 1 : -1); }, { passive: false });
     surface.addEventListener('pointerdown', (e) => this.pointerDown(e));
     window.addEventListener('pointermove', (e) => this.pointerMove(e));
     window.addEventListener('pointerup', (e) => this.pointerUp(e));
     window.addEventListener('pointercancel', (e) => this.pointerUp(e));
+  }
+
+  reset(): void {
+    this.keys.clear();
+    this.contextQueued = false;
+    this.touches.clear();
+    this.pinch = null;
+    this.releaseStick();
   }
 
   /** Called by the on-screen context button. */
@@ -59,6 +69,8 @@ export class InputController {
       if (b(14)) pad.x = -1;
       if (b(15)) pad.x = 1;
       padContext = b(0);
+      if (b(3) && !this.padTendWas) { this.lastKind = "gamepad"; this.onKey?.("KeyT"); }
+      this.padTendWas = b(3);
       padMenu = b(9);
       padZoom = b(4) || b(5);
       if (padContext && !this.padContextWas) this.contextQueued = true;
@@ -82,7 +94,7 @@ export class InputController {
   }
 
   private keyDown(e: KeyboardEvent): void {
-    if (e.code !== 'Escape' && document.querySelector('#menu.show')) return;
+    if (e.code !== 'Escape' && (document.querySelector('#menu.show') || e.target instanceof HTMLSelectElement)) return;
     if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space') && e.target.matches('#book button, #book-btn, #wind, #menu-btn') && e.target.matches(':focus-visible')) return;
     if (e.repeat) return;
     this.lastKind = 'keyboard';

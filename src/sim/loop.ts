@@ -35,6 +35,8 @@ export interface GroundQuery {
 }
 
 export class CoreLoop {
+  /** Leave wood, stone and building sites untouched while still using trails and rituals. */
+  wandering = false;
   readonly walker: Walker;
   readonly nodes: GatherNode[];
   readonly sites: Site[];
@@ -132,7 +134,7 @@ export class CoreLoop {
       kind: 'auto',
       work: material === 'stone' ? 'chip' : 'chop',
       timer: 0,
-      isAvailable: () => n.canGather && this.state.room(material) > 0,
+      isAvailable: () => !this.wandering && n.canGather && this.state.room(material) > 0,
       onEnter: () => { t.timer = FIRST_BEAT_SECONDS; },
       onTick: (dt) => {
         t.timer -= dt;
@@ -159,7 +161,7 @@ export class CoreLoop {
       timer: 0,
       // Available until complete, even with an empty satchel, so standing on it shows the cost (plan 3.3).
       // Only once the site has revealed itself (plan 3.3).
-      isAvailable: () => !this.siteComplete(s) && this.siteOpen(s),
+      isAvailable: () => !this.wandering && !this.siteComplete(s) && this.siteOpen(s),
       onEnter: () => { t.timer = FIRST_BEAT_SECONDS; },
       onTick: (dt) => {
         t.timer -= dt;
