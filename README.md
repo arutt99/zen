@@ -9,6 +9,20 @@ time, watch it heal, follow a trail to a bamboo grove, decorate home through the
 - **Art rules:** [`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md) · reference image [`docs/art-reference.jpg`](docs/art-reference.jpg)
 - **Changes:** [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 
+![Following the wind in the restored autumn valley](docs/wind/autumn.jpg)
+
+## Listen to the valley
+
+[Hear a 46-second excerpt of Air Between the Eaves](docs/wind/Air-Between-the-Eaves.mp3).
+The game plays this original score live in the browser. Touch the game or press a key to start sound.
+Each place has a melody. The music slows at night and leaves more space when you sit.
+
+Try **L** or the wind button near the old gate. Follow the lights to the stone and press **E** to read.
+Listen for the four notes that answer you. Open **B** and tap the page to hear them again. Each of
+the 19 poems, notes and seasonal finds has a different phrase that can return in the music.
+The current shows a direction. Walk around obstacles, and press **L** again to let it go.
+The button disappears when there is nothing left to find here in the current season and restoration state.
+
 ## Run it
 
 Needs Node 20+.
@@ -49,9 +63,14 @@ file as a downloadable artifact.
 | Travel | Walk out along a trail; or the map board (once a second place is found) | Same; on the map ←/→ and E |
 | Context action (sit, read, ring, rake, light, tea, map) | The round button that appears when useful | E / Space / Enter / gamepad A |
 | Zoom (two presets) | Pinch | Mouse wheel, `-`/`=`, bumpers |
-| Collection book (finds, friends, poems and notes) | Book button | B |
+| Field notes (finds, friends, poems and notes) | Book button | B |
 | Decorate at home (place, turn, remove; a building's style) | Sprout button, then the tray; ⟳ turns | F, then E place/remove/style, R turn, Q put back |
-| Menu (quality, sound, season, hemisphere, season palette (A7 trial), time of day; `?trial` shows the old art trial) | ☰ button | Esc / Start |
+| Menu (quality, sound, season, hemisphere, time of day, music, nature, effects, larger print, contrast, reduced motion, keyboard bindings; `?trial` shows the old art trial) | ☰ button | Esc / Start |
+
+Use `?fps` for the frame counter. On touch devices Medium caps resolution at 1.5×.
+The reduced-motion option removes camera anticipation and automatic pullbacks, holds the guiding
+lights still and skips interface transitions. The world still animates. Keyboard letters can be
+reassigned in Settings. Arrows, Enter and Space remain available.
 
 ## Engine
 
@@ -66,7 +85,7 @@ src/
   core/            save (versioned, corrupt-safe), clock (seasons) + time-of-day blending, seasonal presets, seeded random + noise, frame pacing
   data/            places (layout, exits and arrivals, map board, sit spots, words, restoration props), buildings (+ kit styles), gathering
                    balance, feel, look presets, time-of-day presets and day cycles, characters, animals,
-                   rituals, words (opening, poems, notes), seasons (palettes on trial, A7), seasonal finds,
+                   rituals, words (opening, poems, notes), seasons (Bold), seasonal finds,
                    decorations, quality tiers, data validation
                    (all tunable numbers live here)
   sim/             headless rules (no three.js): state (facts), progress (derived), core loop (beat,

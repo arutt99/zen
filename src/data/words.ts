@@ -1,7 +1,7 @@
 // Words (plan 4.4, 4.5): the opening, poem stones and notes from earlier caretakers. Words are rare and
 // so valued: no tutorial text, no quest text. All of it is original. Every line here is a DRAFT for the
 // owner to rewrite or approve (plan 12: "Exact poem and note text: placeholders, owner writes during
-// Phase 3–4"); `draft: true` marks them, and the game shows a small PLACEHOLDER tag under drafts.
+// Phase 3–4"); `draft: true` marks them, and development builds show a small PLACEHOLDER tag under drafts.
 // Never use published translations of classic haiku (plan 4.4).
 
 export type WordKind = 'poem' | 'note';

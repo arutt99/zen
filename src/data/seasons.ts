@@ -1,7 +1,4 @@
-// Seasons (plan 5, Phase 5): which season it is comes from the calendar (src/core/clock.ts); what a season
-// looks like comes from a palette here. Art decision point A7 ("final palette per season", plan 7.4) is
-// UNDECIDED: three candidate palettes live side by side so the owner can compare them in the game
-// (Settings → Season palette) and in docs/phase5/README.md. Nothing else is tuned to one of them yet.
+// A7: Bold for every season (owner, 2026-12-14).
 //
 // A season look changes a place's preset (ground, grass, flowers, path, water, fog, grade) through
 // src/core/seasonal.ts, and the shared shader values (deciduous leaf colors, evergreen tint, snow on tops,
@@ -12,13 +9,9 @@
 export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASON_IDS: readonly SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
 
-export type PaletteId = 'classic' | 'gentle' | 'bold';
-export const PALETTE_IDS: readonly PaletteId[] = ['classic', 'gentle', 'bold'];
-/**
- * The palette the game opens with until the owner decides A7 (plan 7.4). This is the agent's
- * recommendation, not a decision; the owner can switch in Settings.
- */
-export const DEFAULT_PALETTE: PaletteId = 'classic';
+export type PaletteId = 'bold';
+export const PALETTE_IDS: readonly PaletteId[] = ['bold'];
+export const DEFAULT_PALETTE: PaletteId = 'bold';
 
 export interface SeasonLook {
   /** Ground patch colors (A, B, C) and how far the place's own ground moves toward them (0..1). */
@@ -96,115 +89,6 @@ const springBase: SeasonLook = {
 };
 
 export const PALETTES: Record<PaletteId, PaletteDef> = {
-  // A: four seasons as most people picture a Japanese garden: sakura, deep summer green, red and gold
-  // maples, and a real snowfall. Strong difference between seasons; the agent's recommendation.
-  classic: {
-    name: 'Classic',
-    note: 'Sakura, deep summer green, red and gold maples, real snow.',
-    seasons: {
-      spring: springBase,
-      summer: {
-        ...springBase,
-        ground: [0x4f8a3a, 0x6fa048, 0x98b85a], groundMix: 0.4,
-        grass: [0x3f7a2c, 0x8fbf48], grassMix: 0.5, grassDensity: 1.15,
-        flowers: [0x8fa8e8, 0xb090e0, 0xfff2c2, 0xffffff], flowerDensity: 1,
-        water: [0x8cc4ac, 0x2f7068], waterMix: 0.35,
-        leaves: [0x3f7d34, 0x4f8c3a, 0x5e9a40], leafMix: 0.85,
-        evergreen: 0x2f5e3a, evergreenMix: 0.15,
-        cover: [0xffffff, 0xffffff], coverAmount: 0,
-        fall: NONE, drift: [0x5e9a40, 0x7fb050],
-        sat: 1.06, gain: [1.0, 1.01, 0.98],
-      },
-      autumn: {
-        ...springBase,
-        ground: [0x8a8040, 0xa8904a, 0xc8a458], groundMix: 0.68,
-        grass: [0x8a7a32, 0xcaa046], grassMix: 0.78, grassDensity: 0.9,
-        flowers: [0xf2c84a, 0xf2e2c8, 0xc0587a], flowerDensity: 0.45,
-        path: 0xc4a070, pathMix: 0.2,
-        water: [0x9cb8a8, 0x3a6a70], waterMix: 0.25,
-        fog: 0xf0c8a0, fogMix: 0.2,
-        leaves: [0xd8402a, 0xe8782a, 0xe8b23a], leafMix: 0.88,
-        evergreen: 0x3a5e3e, evergreenMix: 0.12,
-        cover: [0xd85a2a, 0xe8a83a], coverAmount: 0.55,
-        fall: { color: 0xe07a30, amount: 0.7, size: 3.2, speed: 0.45 },
-        drift: [0xd8402a, 0xe8782a, 0xe8b23a],
-        butterflies: 0.3,
-        sat: 1.06, gain: [1.03, 1.0, 0.95],
-      },
-      winter: {
-        ...springBase,
-        ground: [0xdfe6ee, 0xeef2f6, 0xffffff], groundMix: 0.86,
-        inkTint: [0.97, 0.99, 1.04],
-        grass: [0x9aa28c, 0xd8dccc], grassMix: 0.8, grassDensity: 0.35,
-        flowers: [0xd8344a], flowerDensity: 0.12,
-        path: 0xe2e4e8, pathMix: 0.55,
-        water: [0xb8d4dc, 0x5a8090], waterMix: 0.55,
-        fog: 0xdde4ee, fogMix: 0.35,
-        peak: 0xffffff, peakDrop: 7,
-        leaves: [0x8a7a6a, 0x9a8a78, 0x7a6e62], leafMix: 0.8,
-        evergreen: 0x2a4e40, evergreenMix: 0.3,
-        snow: 0.9,
-        cover: [0xffffff, 0xe8eef6], coverAmount: 0.25,
-        fall: { color: 0xffffff, amount: 0.9, size: 2.4, speed: 0.6 },
-        drift: [],
-        butterflies: 0,
-        sat: 0.9, gain: [0.98, 1.0, 1.04],
-      },
-    },
-  },
-  // B: gentler and closer to green all year: pastel spring, warm summer, amber and gold autumn (few reds),
-  // a frosty winter where the grass still shows through.
-  gentle: {
-    name: 'Gentle',
-    note: 'Softer change: amber autumn, a light frost in winter; green all year.',
-    seasons: {
-      spring: { ...springBase, coverAmount: 0.18, fall: { ...springBase.fall, amount: 0.4 } },
-      summer: {
-        ...springBase,
-        ground: [0x5f8f44, 0x80a858, 0xaabb6c], groundMix: 0.2,
-        grass: [0x4c7c34, 0xa0c256], grassMix: 0.25, grassDensity: 1.05,
-        flowers: [0xfff2c2, 0xc8b0e8, 0xffffff], flowerDensity: 0.9,
-        leaves: [0x5e9440, 0x6aa048, 0x76aa50], leafMix: 0.7,
-        cover: [0xffffff, 0xffffff], coverAmount: 0,
-        fall: NONE, drift: [0x76aa50],
-        sat: 1.02, gain: [1.01, 1.0, 0.98],
-      },
-      autumn: {
-        ...springBase,
-        ground: [0x86904c, 0x9fa458, 0xbcb070], groundMix: 0.42,
-        grass: [0x7a8a40, 0xbcb058], grassMix: 0.55, grassDensity: 0.95,
-        flowers: [0xf2d070, 0xf2e2c8], flowerDensity: 0.5,
-        path: 0xc8aa78, pathMix: 0.1,
-        fog: 0xf0d0a8, fogMix: 0.12,
-        leaves: [0xd8a040, 0xc88a3a, 0xbca850], leafMix: 0.65,
-        evergreenMix: 0.05,
-        cover: [0xd8a040, 0xc89a50], coverAmount: 0.3,
-        fall: { color: 0xd8a040, amount: 0.4, size: 3.0, speed: 0.4 },
-        drift: [0xd8a040, 0xc88a3a],
-        butterflies: 0.5,
-        sat: 1.0, gain: [1.02, 1.0, 0.96],
-      },
-      winter: {
-        ...springBase,
-        ground: [0xb8c4bc, 0xd0d8d2, 0xe8ecea], groundMix: 0.5,
-        inkTint: [0.95, 0.99, 0.98],
-        grass: [0x7a8a70, 0xb8c0a8], grassMix: 0.55, grassDensity: 0.6,
-        flowers: [0xd8344a], flowerDensity: 0.15,
-        path: 0xcfcfcc, pathMix: 0.3,
-        water: [0xa8c8cc, 0x4a7880], waterMix: 0.3,
-        fog: 0xdfe4ea, fogMix: 0.25,
-        peak: 0xffffff, peakDrop: 4,
-        leaves: [0x7e8268, 0x8a8a70, 0x76765e], leafMix: 0.55,
-        evergreen: 0x34584a, evergreenMix: 0.2,
-        snow: 0.45,
-        cover: [0xf2f6f8, 0xdfe6ea], coverAmount: 0.3,
-        fall: { color: 0xffffff, amount: 0.4, size: 2.0, speed: 0.5 },
-        drift: [],
-        butterflies: 0,
-        sat: 0.92, gain: [0.99, 1.0, 1.02],
-      },
-    },
-  },
   // C: like a woodblock print: saturated and graphic, pink everywhere in spring, vivid vermilion autumn,
   // deep snow with cool indigo light in winter.
   bold: {

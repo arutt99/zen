@@ -816,6 +816,9 @@ export class Stage {
     const world = this.world;
     const groups = new Map<string, typeof world.blockers>();
     for (const b of world.blockers) {
+      // Keep the unwalkable southern slope clear of trees that would intersect the lens.
+      if (b.z > world.halfH + 2.6) continue;
+      if (b.kind === 'lotus' && this.season.snow > 0.3) continue;
       if (!groups.has(b.kind)) groups.set(b.kind, []);
       groups.get(b.kind)!.push(b);
     }
@@ -944,8 +947,8 @@ export class Stage {
       this.instanced(head, Mats.std, stems, cols, false);
     }
 
-    {
-      // Lily pads on quiet water.
+    if (this.season.snow < 0.3 && world.hasWater) {
+      // Lily pads retreat for winter.
       const pad = new MB();
       pad.cyl(0.42, 0.42, 0.03, [0x2f6d3c, 0x5ea552], {}, 10);
       const padGeo = this.track(pad.build());

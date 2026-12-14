@@ -1,5 +1,5 @@
 // Screenshot sets for the phase checkpoints (plan 7.4, 11). Phase 5: art decision point A7 — every candidate
-// season palette (Classic, Gentle, Bold) in all four seasons in both places, from the same views, in
+// season palette (Bold) in all four seasons in both places, from the same views, in
 // Lanternfall+ at phone size; plus decorating, building styles, the collection book and seasonal finds.
 // Earlier phases' sets stay in docs/phase1..4 (made with older versions of this script).
 // Usage: node scripts/shots.cjs [outDir] [filter]   (needs Playwright; software GL is slow, be patient)
@@ -13,7 +13,7 @@ const filter = process.argv[3] || '';
 fs.mkdirSync(outDir, { recursive: true });
 
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
-const PALETTES = ['classic', 'gentle', 'bold'];
+const PALETTES = ['bold'];
 const VIEWS = {
   home: { js: `mb.setTime('day'); mb.teleport(3, 3); mb.zoom(1); mb.settle();` },
   grove: { place: 'bamboo_grove', js: `mb.setTime('day'); mb.teleport(0.8, -4.5); mb.zoom(1); mb.settle();` },
@@ -24,9 +24,9 @@ const VIEWS = {
  */
 const SERIES = [];
 for (const pal of PALETTES) for (const [view, v] of Object.entries(VIEWS)) {
-  SERIES.push({ name: `a7-${pal}-${view}`, place: v.place, pre: `mb.restoreAll(true); mb.setPalette('${pal}');`, js: v.js, shots: SEASONS.map((s) => ({ name: `a7-${pal}-${view}-${s}`, js: `mb.setSeason('${s}'); ${v.js}` })) });
+  SERIES.push({ name: `a7-${pal}-${view}`, place: v.place, pre: `mb.restoreAll(true);`, js: v.js, shots: SEASONS.map((s) => ({ name: `a7-${pal}-${view}-${s}`, js: `mb.setSeason('${s}'); ${v.js}` })) });
 }
-const HOME_ALL = `mb.restoreAll(true); mb.setPalette('classic');`;
+const HOME_ALL = `mb.restoreAll(true);`;
 SERIES.push(
   { name: 'dusk', pre: HOME_ALL, js: '', shots: [
     { name: 'autumn-dusk', js: `mb.setSeason('autumn'); mb.setTime('dusk'); mb.teleport(-1.5, -4.5); mb.zoom(1); mb.settle();` },

@@ -142,7 +142,7 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
     pathWidth: 2.2,
     pond: { x: -9, z: -2, r: 4.5 },
     // Chapter 1 begins at the gate (plan 4.5, default; see docs/phase3/README.md): just inside it, facing the valley.
-    spawn: { x: 2.2, z: 14.6 },
+    spawn: { x: 2.2, z: 14.0 },
     clearings: [
       { x: 2.2, z: 14.6, r: 3.5 },
       { x: 9, z: -4, r: 5 },
@@ -158,7 +158,7 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
     },
     rocks: 22,
     props: [
-      { id: 'gate_old', kind: 'old_gate', x: 2.1, z: 16.6, rot: 0.05 },
+      { id: 'gate_old', kind: 'old_gate', x: 2.1, z: 17.45, rot: 0.05 },
       // Phase 4: the travel map, painted on a board by the trail gate (plan 4.1).
       { id: 'map_board', kind: 'map_board', x: 13.6, z: -16.2, rot: 0.35 },
       { id: 'bench_pond', kind: 'bench', x: -9, z: 4, rot: Math.PI },

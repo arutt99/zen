@@ -1,6 +1,6 @@
 # Phase 5: Seasons, collections, decorating
 
-**Status: built, stopped at art decision point A7 (seasonal palettes) for the owner.** Nothing is locked.
+**Archive of the 2026-11-11 trial. The owner selected Bold throughout on 2026-12-14. The comparison controls below have since been retired.**
 All screenshots: Lanternfall+ at phone size (844×390 @2×), every building restored, rendered in software
 GL in a container (not on a phone or your PC).
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Following the wind (2026-12-14)
+
+- Bold in every season. Fixed a blocked view at the gate, cleared winter lily pads, and restored live animation of finds and decorations.
+- Added an optional current of lights to the nearest available unread page or seasonal find. Each has a four-note phrase, playable from Field notes and woven back into the score.
+- The original Web Audio score uses the tools’ tuning, sustained stereo chords, soft bells and filtered echoes. Its phrasing changes with place, time and stillness. The MP3 in this folder is a listening sample with gain and a fade, excluded from the game build.
+- New paper and enamel interface, independent music, nature and effects levels, larger print, contrast, gentle camera, keyboard remapping and a smaller rendering budget on Medium for touch screens.
+- Existing version 7 saves load with defaults for new settings. Old trial palette preferences are ignored. Debug frame rate is opt-in with `?fps`.
+
+
 ## Phase 5: Seasons, collections, decorating (2026-11-11) — stopped at art decision point A7
 - **Seasons from the calendar** (`src/core/clock.ts`): meteorological seasons, Northern or Southern hemisphere,
   or a chosen season (Settings → Season). Re-checked every half minute while playing.
