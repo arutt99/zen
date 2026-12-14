@@ -1,5 +1,11 @@
 # Changelog
 
+## Tending the grounds (2026-12-14)
+
+- Added optional hand tools, moving debris and seasonal path clearing to both places. In Tend mode automatic gathering and deposits pause, the camera tilts in, and the score gets quieter. Each stroke uses a synthesized material sound.
+- A separate Temple retreat opens on the restored hall with both places available. The original valley keeps its own save. Partial cleaning travels in backups and old saves start with untouched patches.
+- Added browser checks for touch, holding, switching tools, repeat visits and temple work. Added simulation tests for saved progress, reachability, season changes and recovery.
+
 ## A walk without chores (2026-12-14)
 
 - Added optional Wander only mode. Gathering and building stop while exploration, open trails and rituals remain available.

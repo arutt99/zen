@@ -652,7 +652,7 @@ export class Stage {
           roadCol *= 0.92 + 0.26 * (1.0 - smoothstep(0.0, edge * 0.8, roadD));
           ` : ''}
           col = mix(col, roadCol, roadMask);
-          col = mix(col, mix(uCover.rgb, uCover2, step(0.5, texture2D(uBrush, vPWorld.xz * 3.1).r)), coverK * (1.0 - rock) * (1.0 - roadMask * 0.6));
+          col = mix(col, mix(uCover.rgb, uCover2, step(0.5, texture2D(uBrush, vPWorld.xz * 3.1).r)), coverK * (1.0 - rock) * (1.0 - roadMask * 1.0));
           ${inkGround ? /* glsl */ `
           float inkEdge = smoothstep(edge - 0.2, edge - 0.08, roadD) * (1.0 - smoothstep(edge + 0.02, edge + 0.14, roadD));
           col = mix(col, vec3(0.12, 0.06, 0.035), inkEdge * ${f(G.pathInk)});

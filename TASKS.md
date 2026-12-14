@@ -1,7 +1,9 @@
 # Tasks
 
 **Current checkpoint • Phase 5 playtest** (2026-12-14). The owner picked Bold for all four seasons.
-The two-place exploration build includes optional musical discoveries and quality-of-life improvements.
+The two-place exploration build includes optional musical discoveries, seasonal tending and a separate temple retreat.
+- [x] Tap or hold to tend paths, gardens and restored buildings. Save partial strokes and refresh loose cover on demand.
+- [ ] Playtest the stroke rhythm and sound mix with headphones and a physical phone or controller. Check the hall steps, snowbanks and the return to the original valley.
 The gate below still needs hands-on confirmation. Phase 4 was accepted on 2026-11-11.
 
 The owner reported the Phase 0 and Phase 1 gate checks passed on their phone and PC (2026-11-10).

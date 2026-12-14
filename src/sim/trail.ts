@@ -1,7 +1,7 @@
 import { WALKER, WIND_GRID } from '../data/feel';
 import type { Blocker, WalkArea } from './walker';
 
-export type Point = { x: number; z: number };
+export type Point = { x: number; z: number; reach?: number };
 const { step, clearance, arrival } = WIND_GRID;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -51,7 +51,7 @@ export class Trail {
     for (let i = 0; i < size; i++) {
       const p = this.point(i);
       if (next[i] === -2 || !area.walkable(p.x, p.z)) next[i] = -2;
-      else if (distance(p, goal) <= arrival) {
+      else if (distance(p, goal) <= (goal.reach ?? arrival)) {
         next[i] = i;
         queue[end++] = i;
       }

@@ -1,3 +1,4 @@
+import type { Tool } from '../data/tending';
 // The caretaker (plan 7.1, 7.2): a small figure in a cream top and brown hakama-style trousers, dark
 // hair in a bun, a dot-and-line face, sandals, and a woven wicker basket on the back that visibly fills
 // item by item (one stick per wood, one pebble per stone). Built in code with MB; two proportion styles
@@ -79,7 +80,32 @@ function basketGeo(r: number, h: number): THREE.BufferGeometry {
   return b.build();
 }
 
+function handTool(tool: Tool) {
+  const m = new MB(), wood = 0xb67c43, brass = 0xffc56b;
+  if (tool === 'Cloth') m.box(0.26,0.2,0.09,0x9edbd6,{p:[0,-0.07,0]});
+  else if (tool === 'Shears') {
+    for (const side of [-1,1]) m.box(0.045,0.5,0.05,0xc7d7cd,{p:[0,-0.15,0],r:[0,0,side*0.24]});
+  } else {
+    m.cyl(0.026,0.031,1.18,wood,{p:[0,-0.3,0]},7);
+    m.cyl(0.039,0.039,0.096,brass,{p:[0,-0.77,0]},7);
+    if (tool === 'Broom') {
+      for (let i=-5;i<=5;i++) m.cyl(0.018,0.041,0.4,i%2?0xe9b35a:0xffdb86,{p:[i*0.034,-0.94,0],r:[0,0,i*0.11]},5);
+      m.box(0.23,0.052,0.095,0x9e432b,{p:[0,-0.81,0]});
+    } else if (tool === 'Net') {
+      m.torus(0.23,0.026,wood,{p:[0,-1.05,0]},5,14);
+      for (let i=-2;i<=2;i++) m.box(0.015,0.41,0.015,0xb0d4ca,{p:[i*0.066,-1.05,0]});
+    } else if (tool === 'Dipper') m.cyl(0.16,0.13,0.18,wood,{p:[0,-0.94,0],r:[1.57,0,0]},10);
+    else if (tool === 'Shovel') m.box(0.56,0.41,0.075,0x91b8c7,{p:[0,-0.95,0]});
+    else {
+      m.box(0.57,0.089,0.12,wood,{p:[0,-0.89,0]});
+      for (let i=-4;i<=4;i++) m.box(tool==='Rake'?0.025:0.06,0.16,0.074,tool==='Rake'?0x607374:0xf6d795,{p:[i*0.063,-0.99,0]});
+    }
+  }
+  return figureMesh(m.build({off:true}),false);
+}
+
 export class CaretakerView {
+  private implementsByTool = new Map<Tool,THREE.Mesh>();
   readonly root = new THREE.Group();
   readonly style: CharacterStyleId;
   private p: CaretakerProportions;
@@ -237,6 +263,7 @@ export class CaretakerView {
   update(
     dt: number, x: number, y: number, z: number, heading: number, speed: number,
     carry: { wood: number; stone: number; bamboo?: number }, work: { kind: WorkKind; phase: number } | null, sitting = false,
+    care?: { tool:Tool; phase:number },
   ): void {
     this.root.position.set(x, y, z);
     this.root.scale.setScalar(this.size);
@@ -267,7 +294,22 @@ export class CaretakerView {
     this.axe.scale.setScalar(Math.max(0.01, this.toolShow));
     this.mallet.scale.setScalar(Math.max(0.01, this.toolShow));
     let swing = 0, lean = 0;
-    if (tool && work) {
+    if (care && care.tool !== 'Hands' && !this.implementsByTool.has(care.tool)) {
+      const mesh = handTool(care.tool);
+      mesh.position.y = -this.p.arm*0.88;
+      this.arm.add(mesh);
+      this.implementsByTool.set(care.tool,mesh);
+    }
+    for (const [id,mesh] of this.implementsByTool) mesh.visible = care?.tool === id;
+    this.arm.rotation.z = 0;
+    if (care) {
+      const reach = Math.sin(care.phase*Math.PI);
+      const short = care.tool==='Cloth' || care.tool==='Shears';
+      swing = short ? -1.5-reach*0.65 : -1.17+reach*0.05;
+      this.arm.rotation.z = 0.13+0.47*Math.sin(care.phase*2*Math.PI);
+      lean = reach*(care.tool==='Hands'?0.62:0.16);
+      this.armL.rotation.x = -reach*0.8;
+    } else if (tool && work) {
       const ph = work.phase;
       const up = ph < 0.72 ? smooth(ph / 0.72) : 1 - smooth((ph - 0.72) / 0.28);
       swing = -0.4 - up * 2.1; // arm raised forward-up at the top of the wind-up
