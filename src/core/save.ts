@@ -45,6 +45,7 @@ export interface SaveData {
   at: { place: string; x: number; z: number };
   /** What the caretaker carries. */
   satchel: Counts;
+  care: import('../sim/tending').Care;
   /** Units delivered per build site id. Growth is derived from this (parts shown = units delivered). */
   deposits: Record<string, Counts>;
   /** Words found (poem stones, caretaker notes), by id. Phase 5's collection book reads this. */
@@ -71,7 +72,7 @@ export function freshSave(): SaveData {
   return {
     v: SAVE_VERSION,
     at: { place: '', x: 0, z: 0 },
-    satchel: {},
+    satchel: {}, care: {},
     deposits: {},
     collection: [],
     places: [],
@@ -205,6 +206,10 @@ export function parseSave(raw: string | null): { data: SaveData; recovered: stri
         z: isNum(at?.z) ? at.z : base.at.z,
       },
       satchel: counts(obj.satchel),
+      care: Object.fromEntries(Object.entries(isObj(obj.care) ? obj.care : {}).flatMap(([id,v]) =>
+        ID.test(id) && isObj(v) && isNum(v.at) && v.at >= 0 && isNum(v.strokes)
+          && Number.isInteger(v.strokes) && v.strokes > 0 && v.strokes <= 8
+          ? [[id,{at:v.at,strokes:v.strokes}]] : [])),
       deposits: Object.fromEntries(
         Object.entries(isObj(obj.deposits) ? obj.deposits : {})
           .filter(([k]) => ID.test(k))
@@ -275,4 +280,12 @@ export function browserStore(): KeyValueStore | null {
   } catch {
     return null;
   }
+}
+
+/** Keep a visit to the finished grounds separate from the player's own valley. */
+export function retreatStore(storage: KeyValueStore | null): KeyValueStore | null {
+  return storage && {
+    getItem: key => storage.getItem(key + '/retreat'),
+    setItem: (key,value) => storage.setItem(key + '/retreat',value),
+  };
 }

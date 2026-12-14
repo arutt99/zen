@@ -138,7 +138,7 @@ export const PALETTES: Record<PaletteId, PaletteDef> = {
         inkTint: [0.96, 0.99, 1.08],
         grass: [0xb8c4d0, 0xe8eef4], grassMix: 0.9, grassDensity: 0.2,
         flowers: [0xe0203a], flowerDensity: 0.1,
-        path: 0xe8ecf2, pathMix: 0.7,
+        path: 0xb9b2a8, pathMix: 0.62,
         water: [0xc8e0ec, 0x4a7098], waterMix: 0.65,
         fog: 0xc8d4ec, fogMix: 0.45,
         peak: 0xffffff, peakDrop: 9,

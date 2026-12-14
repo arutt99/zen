@@ -11,6 +11,18 @@ time, watch it heal, follow a trail to a bamboo grove, decorate home through the
 
 ![Following the wind in the restored autumn valley](docs/wind/autumn.jpg)
 
+## Tend the grounds
+
+Choose **Tend** at the gate or press **T** (top face button on a controller). Follow the glints and tap the action once, or hold Space, E, Enter, the bottom face button or the on-screen action to repeat. Auto tool follows what is nearest. Pick a tool to stay with one kind of work. **Done** or Escape returns you to exploring, building and travelling.
+
+For a quiet session with every building already standing, open **Menu → Play → Visit the restored temple**. This retreat has its own browser save. It opens at the meditation hall on an autumn day. **Menu → Play → Return to my valley** switches back. You can also append `?retreat=1` to the game URL, or use `npm run build -- --retreat` to include a second offline entry file that starts here.
+
+- Sweep leaves or petals, push snow into banks, and gather sticks into a woodpile. **Fresh breeze** scatters only the current path cover again.
+- Pull weeds, trim the hedge, water flowers in the warmer months, skim the pond and wipe lanterns.
+- Restored buildings offer steps, boards, eaves, gravel and a bronze bell to tend. Linger at the grove shrine after the last stroke.
+- Each patch keeps your place. A strip returns every two real hours on paths, six around the grounds and twelve on buildings. Nothing decays, no materials are spent, and you never owe work. In the retreat, **Refresh all chores in this place** starts another round immediately.
+- For browser checks after building, run `node scripts/tending.cjs` with Playwright and Chromium available. Set `CHROMIUM_PATH` for a custom executable.
+
 ## Listen to the valley
 
 [Hear a 46-second excerpt of Air Between the Eaves](docs/wind/Air-Between-the-Eaves.mp3).

@@ -38,6 +38,40 @@ export function pentatonicRate(step: number): number {
 }
 
 export const SFX = {
+  rustle: { level: 0.12, variants: 4, jitter: 0.09, render: k => {
+    k.noise(0.52,0.45,{color:'pink',type:'bandpass',freq:1150,to:3650,q:0.65,attack:0.13,rev:0.1});
+    k.crackle(32,0.08,0.42,0.07,{freq:4400,rev:0.08});
+  }},
+  powder: { level: 0.14, variants: 3, jitter: 0.06, render: k => {
+    k.noise(0.68,0.6,{color:'brown',type:'bandpass',freq:840,to:240,q:0.72,attack:0.16,rev:0.13});
+    k.crackle(48,0.035,0.45,0.04,{freq:1800,rev:0.05});
+    k.noise(0.23,0.19,{at:0.39,color:'pink',type:'lowpass',freq:1100,attack:0.05});
+  }},
+  twigs: { level: 0.095, variants: 4, jitter: 0.1, render: k => {
+    k.noise(0.22,0.2,{color:'pink',type:'highpass',freq:1300,attack:0.04});
+    k.strike(k.r(430,610),WOOD,0.085,0.4,{rev:0.12,at:0.16});
+    k.strike(k.r(300,360),WOOD,0.11,0.3,{rev:0.1,at:0.21});
+  }},
+  pluck: { level: 0.09, variants: 3, jitter: 0.09, render: k => {
+    k.noise(0.28,0.35,{color:'pink',type:'bandpass',freq:1100,to:3400,attack:0.14});
+    k.crackle(14,0.11,0.18,0.15,{freq:1750});
+  }},
+  wipe: { level: 0.095, variants: 3, jitter: 0.08, render: k => {
+    for (const at of [0,0.26]) k.noise(0.31,0.32,{color:'pink',type:'bandpass',freq:at?1400:550,to:at?650:1600,q:0.56,attack:0.09,at});
+  }},
+  scrub: { level: 0.11, variants: 4, jitter: 0.07, render: k => {
+    for (const at of [0,0.25]) k.noise(0.32,0.35,{color:'pink',type:'bandpass',freq:at?3200:1250,to:at?1450:2700,q:0.9,attack:0.06,at});
+    k.crackle(23,0.03,0.48,0.07,{freq:2400});
+  }},
+  skim: { level: 0.1, variants: 3, jitter: 0.05, render: k => {
+    k.noise(0.57,0.37,{color:'brown',type:'bandpass',freq:630,to:1400,attack:0.09,rev:0.25});
+    for (let i=0;i<7;i++) k.tone(k.r(480,1280),0.09,0.028,{at:k.r(0.1,0.45),rev:0.23});
+  }},
+  snip: { level: 0.085, variants: 3, jitter: 0.1, render: k => {
+    k.noise(0.19,0.27,{type:'bandpass',freq:4200,to:1700,attack:0.06});
+    k.strike(1100,STONE,0.055,0.3,{at:0.12});
+    k.crackle(8,0.04,0.24,0.13,{freq:3300});
+  }},
   /** The signature sound: sitting, building completion, the ritual bell (plan 8). */
   bell: { level: 0.3, gap: 0.4, variants: 2, jitter: 0.01, bus: 'effects', render: (k) => {
     const f = pentatonicHz(-5);
