@@ -2,6 +2,7 @@
 // @ b282628): the same master compressor, generated hall reverb, pre-rendered sound bank, take
 // rotation, burst softening, squared volume curve and suspend-while-hidden. The adaptive battle score,
 // ducking and beam loop are gone; the buses are the plan's Master, Ambience, Effects and Music (plan 8).
+import { Score, type Soundscape } from './score';
 import { renderLoop, renderTake } from './synth-kit';
 import { AMBIENCE, SFX, type AmbienceName, type SfxBus, type SfxDef, type SfxName } from './sfx-recipes';
 
@@ -24,6 +25,21 @@ export class AudioEngine {
   private lastTake = new Map<SfxName, number>();
   private crowd = new Map<SfxName, { count: number; at: number }>();
   private active = 0;
+  score?: Score;
+  private mix = { music: 0.72, effects: 1, ambience: 1 };
+
+  setMix(mix: typeof this.mix) {
+    this.mix = mix;
+    if (!this.ctx) return;
+    for (const id of ['music', 'effects', 'ambience', 'ui'] as const) {
+      this.buses[id].gain.setTargetAtTime(curve(mix[id === 'ui' ? 'effects' : id]), this.ctx.currentTime, 0.06);
+    }
+  }
+
+  soundtrack(scene: Soundscape) {
+    if (!this.muted && this.mix.music > 0 && this.ctx?.state === 'running') this.score?.update(scene);
+  }
+
   masterVolume = 0.8;
   muted = false;
 
@@ -52,6 +68,9 @@ export class AudioEngine {
     this.master.connect(comp).connect(ctx.destination);
     const bus = () => { const g = ctx.createGain(); g.connect(this.master); return g; };
     this.buses = { effects: bus(), ambience: bus(), ui: bus(), music: bus() };
+
+    this.setMix(this.mix);
+    this.score = new Score(ctx, this.buses.music);
 
     // A generated hall impulse response for reverb.
     const irLen = Math.floor(ctx.sampleRate * 2.6);

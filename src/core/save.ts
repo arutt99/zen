@@ -1,3 +1,4 @@
+import { readKeys } from '../data/keys';
 // Versioned save in localStorage. Stores facts only (plan 9.2); everything else is derived on load.
 // Corrupt or unknown data falls back to a fresh save instead of crashing.
 
@@ -11,6 +12,11 @@ export const SAVE_KEY = 'moss-and-bell/save';
 export interface SaveSettings {
   quality: QualityTier | 'auto';
   sound: boolean;
+  keys: Record<string, string>;
+  mix: { music: number; effects: number; ambience: number };
+  reduced: boolean;
+  contrast: boolean;
+  large: boolean;
   /** Art decision points A2 and A3 (decided; src/data/feel.ts). Kept so older saves load. */
   camera: string;
   scale: string;
@@ -25,8 +31,6 @@ export interface SaveSettings {
   /** Phase 5 (plan 5): the season follows the calendar or is chosen; the hemisphere flips the calendar. */
   season: { mode: 'calendar' | 'fixed'; pick: string };
   hemisphere: 'north' | 'south';
-  /** Art decision point A7 trial (undecided): which seasonal palette (src/data/seasons.ts). */
-  palette: string;
 }
 
 /** A placed decoration (Phase 5, decorating v1): a fact, like a deposit. */
@@ -74,8 +78,8 @@ export function freshSave(): SaveData {
     decorations: [],
     styles: {},
     settings: {
-      quality: 'auto', sound: true, camera: 'a', scale: 'm', look: 'lanternfallplus', character: 'chibi', kit: 'timber', time: { mode: 'clock', at: 0.5 },
-      season: { mode: 'calendar', pick: 'spring' }, hemisphere: 'north', palette: '',
+      quality: 'auto', sound: true, keys: {}, mix: { music: 0.72, effects: 1, ambience: 1 }, reduced: false, contrast: false, large: false, camera: 'a', scale: 'm', look: 'lanternfallplus', character: 'chibi', kit: 'timber', time: { mode: 'clock', at: 0.5 },
+      season: { mode: 'calendar', pick: 'spring' }, hemisphere: 'north',
     },
   };
 }
@@ -186,6 +190,11 @@ export function parseSave(raw: string | null): { data: SaveData; recovered: stri
   const at = obj.at as Record<string, unknown> | undefined;
   const settings = obj.settings as Record<string, unknown> | undefined;
   const quality = settings?.quality;
+  const mix = settings?.mix as Record<string, unknown> | undefined;
+  const volume = (key: keyof SaveSettings['mix']) => {
+    const n = mix?.[key];
+    return isNum(n) && n >= 0 && n <= 1 ? n : base.settings.mix[key];
+  };
   return {
     data: {
       v: SAVE_VERSION,
@@ -208,6 +217,11 @@ export function parseSave(raw: string | null): { data: SaveData; recovered: stri
       styles: styleMap(obj.styles),
       settings: {
         quality: quality === 'low' || quality === 'medium' || quality === 'high' || quality === 'ultra' ? quality : 'auto',
+        keys: readKeys(settings?.keys),
+        mix: { music: volume('music'), effects: volume('effects'), ambience: volume('ambience') },
+        reduced: settings?.reduced === true,
+        contrast: settings?.contrast === true,
+        large: settings?.large === true,
         sound: typeof settings?.sound === 'boolean' ? settings.sound : base.settings.sound,
         camera: typeof settings?.camera === 'string' && ID.test(settings.camera) ? settings.camera : base.settings.camera,
         scale: typeof settings?.scale === 'string' && ID.test(settings.scale) ? settings.scale : base.settings.scale,
@@ -217,7 +231,6 @@ export function parseSave(raw: string | null): { data: SaveData; recovered: stri
         time: timeSetting(settings?.time, base.settings.time),
         season: seasonSetting(settings?.season, base.settings.season),
         hemisphere: settings?.hemisphere === 'south' ? 'south' : 'north',
-        palette: typeof settings?.palette === 'string' && ID.test(settings.palette) ? settings.palette : base.settings.palette,
       },
     },
     recovered: null,

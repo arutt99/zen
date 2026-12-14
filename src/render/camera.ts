@@ -19,6 +19,7 @@ export class FollowCamera {
   private moment = 0;
   private momentAt = new THREE.Vector3();
   /** Extra pull-back while sitting (plan 3.5), 0..1. */
+  reduced = false;
   sitting = false;
   private sitK = 0;
   /** Height above the caretaker's feet that the camera looks at. */
@@ -61,13 +62,13 @@ export class FollowCamera {
     this.moment = Math.max(0, this.moment - dt);
     // Ease in and out of the moment over its first and last second.
     const m = Math.min(1, this.moment, COMPLETION_CAMERA.seconds - this.moment);
-    const mk = this.moment > 0 ? m * m * (3 - 2 * m) : 0;
+    const mk = !this.reduced && this.moment > 0 ? m * m * (3 - 2 * m) : 0;
     this.sitK = damp(this.sitK, this.sitting ? 1 : 0, 0.8, dt);
-    const pull = 1 + (COMPLETION_CAMERA.pullBack - 1) * mk + 0.3 * this.sitK;
+    const pull = this.reduced ? 1 : 1 + (COMPLETION_CAMERA.pullBack - 1) * mk + 0.3 * this.sitK;
     this.dist = damp(this.dist, z.distance * pull, 4, dt);
     this.height = damp(this.height, z.height * pull, 4, dt);
-    const lx = THREE.MathUtils.lerp(target.x + vx * z.lookAhead, this.momentAt.x, mk * 0.6);
-    const lz = THREE.MathUtils.lerp(target.z + vz * z.lookAhead, this.momentAt.z, mk * 0.6);
+    const lx = THREE.MathUtils.lerp(target.x + vx * (this.reduced ? 0 : z.lookAhead), this.momentAt.x, mk * 0.6);
+    const lz = THREE.MathUtils.lerp(target.z + vz * (this.reduced ? 0 : z.lookAhead), this.momentAt.z, mk * 0.6);
     this.wantLook.set(lx, target.y + this.lookLift, lz);
     this.wantPos.set(lx, target.y + this.height, lz + this.dist);
     if (this.first) { this.look.copy(this.wantLook); this.pos.copy(this.wantPos); this.first = false; }
@@ -75,6 +76,13 @@ export class FollowCamera {
     this.pos.set(damp(this.pos.x, this.wantPos.x, 5, dt), damp(this.pos.y, this.wantPos.y, 5, dt), damp(this.pos.z, this.wantPos.z, 5, dt));
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
+    // The south ridge can sit between the lens and the player, especially when zoomed out.
+    // Cut away the near third of the view, keeping the playable foreground and the ground intact.
+    const near = this.pos.distanceTo(this.look) * 0.34;
+    if (Math.abs(this.camera.near - near) > 0.02) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
     const fov = this.fovFor(this.camera.aspect);
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = damp(this.camera.fov, fov, 6, dt);

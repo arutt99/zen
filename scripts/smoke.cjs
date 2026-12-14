@@ -14,7 +14,7 @@ const outDir = path.resolve(__dirname, '../test-results');
 fs.mkdirSync(outDir, { recursive: true });
 
 async function run(name, contextOpts, drive, { needMove = true, query = '' } = {}) {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await browser.newContext(contextOpts);
   const page = await ctx.newPage();
   const errors = [];
@@ -70,6 +70,8 @@ async function run(name, contextOpts, drive, { needMove = true, query = '' } = {
     if (look !== 'lanternfallplus') throw new Error(`default look is ${look}, expected lanternfallplus`);
   }, { needMove: false });
   const keyboard = await run('keyboard', { viewport: { width: 640, height: 360 } }, async (page) => {
+    await page.keyboard.press('KeyL');
+    await page.waitForFunction(() => window.__mb.guide === 'words:poem_gate');
     await page.keyboard.down('KeyD');
     await page.waitForTimeout(4000);
     await page.keyboard.up('KeyD');

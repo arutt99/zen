@@ -1,3 +1,7 @@
+import { KEY_ACTIONS, readKeys } from './data/keys';
+import { Wind } from './render/wind';
+import { windTarget } from './sim/wind';
+import { signature } from './audio/score';
 // Moss & Bell — entry point. Phase 1: the home island on Lanternfall's engine, the core loop (gather on
 // the beat → carry → deposit → watch it grow → the mist lifts), the HUD, and the save. Phase 2: the look
 // (A6), the caretaker and deer (A4), building kits (A5), the time of day and the canopy fade. Phase 3:
@@ -6,7 +10,7 @@
 // gate, and ambience by time of day. Phase 4: the first journey — places you travel between (the trail
 // through the trail gate, walked the first time, then the travel map), the bamboo grove with its wind
 // shrine and crane, bamboo carried home, and the tea house with its ritual. Phase 5: seasons from the
-// calendar (or chosen) with palettes still on trial (A7), seasonal finds, the collection book, decorating
+// calendar (or chosen) in Bold, seasonal finds, the collection book, decorating
 // at home and a building style per site.
 // Game rules run in src/sim (CoreLoop); this file only wires them to rendering, sound and the page.
 //
@@ -54,7 +58,7 @@ import { GameState } from './sim/state';
 import { InputController } from './ui/input';
 import { isSeason, seasonNow } from './core/clock';
 import { seasonalPreset } from './core/seasonal';
-import { DEFAULT_PALETTE, PALETTE_IDS, PALETTES, SEASON_GLYPH, SEASON_IDS, SEASON_NAME, seasonLook, type SeasonId, type SeasonLook } from './data/seasons';
+import { DEFAULT_PALETTE, SEASON_GLYPH, SEASON_IDS, SEASON_NAME, seasonLook, type SeasonId, type SeasonLook } from './data/seasons';
 import { FINDS, type FindDef } from './data/finds';
 import { DECORATE, DECORATIONS } from './data/decorations';
 import { ANIMALS } from './data/animals';
@@ -140,9 +144,41 @@ function boot(): void {
   save.settings.kit = kitOf(save.settings.kit);
   let caretaker = new CaretakerView(characterOf(save.settings.character));
   const cam = new FollowCamera(engine.camera);
+  const wind = new Wind();
+  const windBtn = $('wind');
+  let guide: Proximate | null = null;
   const fx = new Fx(engine.quality.ambient > 0.6 ? 900 : 500);
   const input = new InputController($('game'), $('stick'), $('knob'));
+  const key = (action: string) => save.settings.keys[action] ?? action;
+  const drawKeys = () => {
+    input.bindings = save.settings.keys;
+    windBtn.title = 'Listen to the wind (' + key('L') + ')';
+    $('listen-key').textContent = key('L');
+    $('action-key').textContent = key('E');
+    const list = $('keys');
+    list.replaceChildren();
+    for (const [id, name] of Object.entries(KEY_ACTIONS)) {
+      const label = document.createElement('label');
+      const select = document.createElement('select');
+      for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') select.add(new Option(letter, letter));
+      select.value = key(id);
+      select.onchange = () => {
+        const next = { ...save.settings.keys };
+        const other = Object.keys(KEY_ACTIONS).find(k => key(k) === select.value);
+        if (other) next[other] = key(id);
+        next[id] = select.value;
+        save.settings.keys = readKeys(next);
+        drawKeys();
+        persist();
+      };
+      label.append(name, select);
+      list.append(label);
+    }
+  };
+  drawKeys();
+  $('reset-keys').onclick = () => { save.settings.keys = {}; drawKeys(); persist(); };
   audio.setVolume(0.8, !save.settings.sound);
+  audio.setMix(save.settings.mix);
   const unlock = () => audio.unlock();
   window.addEventListener('pointerdown', unlock, { capture: true });
   window.addEventListener('keydown', unlock, { capture: true });
@@ -153,11 +189,9 @@ function boot(): void {
   let dirty = false;
 
   // --- the season (plan 5): from the calendar and hemisphere, or chosen; its look from the palette on trial
-  // (A7 is undecided: Settings → Season palette switches it live).
   const seasonSetting = () => ({ mode: save.settings.season.mode, pick: isSeason(save.settings.season.pick) ? save.settings.season.pick : 'spring' as SeasonId });
-  const paletteId = () => (PALETTE_IDS as readonly string[]).includes(save.settings.palette) ? save.settings.palette : DEFAULT_PALETTE;
   let season: SeasonId = seasonNow(seasonSetting(), save.settings.hemisphere, new Date());
-  let sLook: SeasonLook = seasonLook(paletteId(), season);
+  let sLook: SeasonLook = seasonLook(DEFAULT_PALETTE, season);
   applySeason(sLook);
   const presetNow = (cycle: string, t: number) => seasonalPreset(presetAt(cycle, t), sLook);
 
@@ -184,7 +218,7 @@ function boot(): void {
   let findLayer!: GrowthLayer;
   let decorLayer!: GrowthLayer;
   const findTarget = (f: FindDef) => (f.season === season && !state.collection.has(f.id) ? 1 : 0);
-  /** Keys of decorations removed here this visit: kept in the layer (shrunk away) until the next arrival. */
+  /** Only keep the most recently removed prop for its fade. */
   let decorGone: GrowthItem[] = [];
   const decoKey = (d: { id: string; x: number; z: number }) => `deco:${d.id}:${d.x}:${d.z}`;
   const makeDecorLayer = (fresh: string | null) => {
@@ -196,6 +230,7 @@ function boot(): void {
     return new GrowthLayer(items, h, (id) => (id === fresh || gone.has(id) ? (gone.has(id) ? 1 : 0) : 1));
   };
   const redoDecorLayer = (fresh: string | null) => {
+    if (fresh) decorGone = [];
     decorLayer.group.removeFromParent();
     decorLayer.dispose();
     decorLayer = makeDecorLayer(fresh);
@@ -251,7 +286,7 @@ function boot(): void {
     }
   };
   const placeActors = (): THREE.Object3D[] => [...nodeViews.map((v) => v.root), ...[...buildings.values()].map((b) => b.root), ...animals.map((d) => d.root), growth.group, findLayer.group, decorLayer.group, ghost, mist.points];
-  const actors = (): THREE.Object3D[] => [caretaker.root, fx.group, ...placeActors()];
+  const actors = (): THREE.Object3D[] => [caretaker.root, wind.points, fx.group, ...placeActors()];
   const addActors = () => { for (const a of actors()) stage.scene.add(a); };
   const removeActors = () => { for (const a of actors()) a.removeFromParent(); };
 
@@ -302,10 +337,14 @@ function boot(): void {
     const w = WORDS[id]!;
     $('words-lines').innerHTML = w.lines.map((l) => `<div>${l.replace(/[<>&]/g, '')}</div>`).join('');
     $('words-from').textContent = w.from ? `— ${w.from}` : '';
-    $('words-tag').hidden = !w.draft;
+    $('words-tag').hidden = !(__DEV__ && w.draft);
     wordsEl.classList.toggle('poem', w.kind === 'poem');
     wordsEl.classList.add('show');
-    if (state.collect(id)) audio.play('page');
+    if (state.collect(id)) {
+      audio.play('page');
+      audio.score?.echo(signature(id));
+      ringAt(walker.x, walker.z);
+    }
     else audio.play('click');
   };
 
@@ -314,6 +353,8 @@ function boot(): void {
   const takeFind = (f: FindDef) => {
     if (!state.collect(f.id)) return;
     findLayer.setTarget(f.id, 0);
+    audio.score?.echo(signature(f.id));
+    ringAt(f.x, f.z);
     fx.settle(new THREE.Vector3(f.x, h(f.x, f.z) + 0.3, f.z));
     audio.play('page');
     reading = null;
@@ -515,6 +556,16 @@ function boot(): void {
     crane: '<svg viewBox="0 0 64 48" aria-hidden="true"><path d="M10 22c6-6 18-7 26-3l8-12c1-2 4-3 6-2l6 2-6 1-6 12c-2 5-6 9-12 10l2 16h-2l-3-15-2 15h-2l1-16c-7-1-13-4-16-8z" fill="currentColor"/><path d="M48 7l3-2" stroke="#c04a3a" stroke-width="2"/></svg>',
   };
   const esc = (t: string) => t.replace(/[<>&]/g, '');
+  const playable = (el: HTMLElement, id: string) => {
+    el.dataset.song = id;
+    el.title = 'Play this memory';
+    el.addEventListener('click', () => {
+      audio.score?.echo(signature(id));
+      el.classList.remove('sounding');
+      void el.offsetWidth;
+      el.classList.add('sounding');
+    });
+  };
   const drawBook = () => {
     const words = $('book-words');
     words.innerHTML = '';
@@ -522,7 +573,8 @@ function boot(): void {
       const def = WORDS[w.id];
       if (!def) continue;
       const found = state.collection.has(w.id);
-      const card = document.createElement('div');
+      const card = document.createElement(found ? 'button' : 'div');
+      if (found) playable(card, w.id);
       card.className = `page ${def.kind}${found ? '' : ' blank'}`;
       card.innerHTML = found ? `${def.lines.map((l) => `<div>${esc(l)}</div>`).join('')}${def.from ? `<div class="from">— ${esc(def.from)}</div>` : ''}` : '';
       words.append(card);
@@ -542,13 +594,19 @@ function boot(): void {
       const known = state.places.has(p.id);
       grid.insertAdjacentHTML('beforeend', `<div class="place">${known ? esc(p.name) : ''}</div>`);
       for (const sid of SEASON_IDS) {
-        const cell = document.createElement('div');
+        const cell = document.createElement('button');
+        cell.disabled = true;
         cell.className = 'cell';
         for (const f of Object.values(FINDS).filter((q) => q.place === p.id && q.season === sid)) {
           const img = document.createElement('img');
           img.alt = '';
           img.src = thumb(engine.renderer, f.kind);
           img.className = state.collection.has(f.id) ? 'found' : 'missing';
+          if (state.collection.has(f.id)) {
+            cell.disabled = false;
+            cell.setAttribute('aria-label', 'Play ' + f.id.slice(5));
+            playable(cell, f.id);
+          }
           cell.append(img);
         }
         grid.append(cell);
@@ -560,8 +618,8 @@ function boot(): void {
     bookEl.classList.toggle('show', on);
     if (on) { drawBook(); audio.play('page'); }
   };
-  $('book-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); showBook(!bookOpen); });
-  $('book-close').addEventListener('pointerdown', (e) => { e.stopPropagation(); showBook(false); });
+  $('book-btn').addEventListener('click', (e) => { e.stopPropagation(); showBook(!bookOpen); });
+  $('book-close').addEventListener('click', (e) => { e.stopPropagation(); showBook(false); });
 
   /** Builds the place's context targets: sit spots, words, rituals, the map board. */
   const buildContexts = () => {
@@ -619,6 +677,8 @@ function boot(): void {
       // Tear down: the stage frees its scene's geometry, so take the shared actors out first.
       caretaker.root.removeFromParent();
       fx.group.removeFromParent();
+      wind.points.removeFromParent();
+      guide = null;
       loop.dispose();
       for (const b of buildings.values()) b.dispose();
       growth.dispose();
@@ -787,7 +847,7 @@ function boot(): void {
   // cover values change, and the season's finds come and go.
   const setSeason = (force = false) => {
     const next = seasonNow(seasonSetting(), save.settings.hemisphere, new Date());
-    const look2 = seasonLook(paletteId(), next);
+    const look2 = seasonLook(DEFAULT_PALETTE, next);
     if (!force && next === season && look2 === sLook) return;
     season = next;
     sLook = look2;
@@ -860,17 +920,13 @@ function boot(): void {
     persist();
   });
 
-  // --- Phase 5 settings: season (follow the calendar or choose), hemisphere, and the A7 palette trial.
+  // --- Phase 5 settings: season (follow the calendar or choose), hemisphere, and Bold colors.
   const seasonSel = $('season-mode') as HTMLSelectElement;
   const hemiSel = $('hemisphere') as HTMLSelectElement;
-  const paletteSel = $('palette') as HTMLSelectElement;
   fill(seasonSel, [['calendar', 'Follow the calendar'], ...SEASON_IDS.map((id) => [id, `${SEASON_GLYPH[id]} ${SEASON_NAME[id]}`] as [string, string])]);
-  fill(paletteSel, PALETTE_IDS.map((id) => [id, PALETTES[id].name]));
   const showSeason = () => {
     seasonSel.value = save.settings.season.mode === 'calendar' ? 'calendar' : seasonSetting().pick;
     hemiSel.value = save.settings.hemisphere;
-    paletteSel.value = paletteId();
-    $('palette-note').textContent = PALETTES[paletteId() as keyof typeof PALETTES].note;
     $('season-now').textContent = `${SEASON_GLYPH[season]} ${SEASON_NAME[season]}`;
   };
   showSeason();
@@ -883,12 +939,6 @@ function boot(): void {
   });
   hemiSel.addEventListener('change', () => {
     save.settings.hemisphere = hemiSel.value === 'south' ? 'south' : 'north';
-    setSeason();
-    showSeason();
-    persist();
-  });
-  paletteSel.addEventListener('change', () => {
-    save.settings.palette = paletteSel.value;
     setSeason();
     showSeason();
     persist();
@@ -914,7 +964,14 @@ function boot(): void {
   $('menu-btn').addEventListener('click', toggleMenu);
   $('menu-close').addEventListener('click', toggleMenu);
   input.onMenu = toggleMenu;
+  const listen = () => {
+    if (travelling || mapOpen || bookOpen || decorating || sitting || tea > 0 || menu.classList.contains('show')) return;
+    guide = guide ? null : windTarget(contexts, state.collection, walker.x, walker.z);
+    if (guide) audio.score?.echo([0, 3, 5]);
+  };
+  windBtn.addEventListener('click', listen);
   input.onKey = (code) => {
+    if (code === 'KeyL') listen();
     if (code === 'KeyB') { if (!mapOpen && !menu.classList.contains('show')) showBook(!bookOpen); }
     else if (code === 'KeyF') { if (!bookOpen && !mapOpen && !travelling) setDecorating(!decorating); }
     else if (code === 'KeyR') { if (decorating && pick) ghostRot += Math.PI / 4; }
@@ -927,6 +984,27 @@ function boot(): void {
     setTier(t);
     persist();
   });
+  for (const id of ['music', 'effects', 'ambience'] as const) {
+    const slider = $(id) as HTMLInputElement;
+    slider.value = String(save.settings.mix[id] * 100);
+    slider.oninput = () => {
+      save.settings.mix[id] = slider.valueAsNumber / 100;
+      audio.setMix(save.settings.mix);
+      dirty = true;
+    };
+    slider.onchange = persist;
+  }
+  if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) save.settings.reduced = true;
+  for (const id of ['contrast', 'large', 'reduced'] as const) {
+    const toggle = $(id) as HTMLInputElement;
+    toggle.checked = save.settings[id];
+    const apply = () => {
+      document.body.classList.toggle(id, toggle.checked);
+      if (id === 'reduced') cam.reduced = toggle.checked;
+    };
+    apply();
+    toggle.onchange = () => { save.settings[id] = toggle.checked; apply(); persist(); };
+  }
   soundSel.addEventListener('change', () => {
     save.settings.sound = soundSel.value === 'on';
     audio.setVolume(0.8, !save.settings.sound);
@@ -1030,7 +1108,7 @@ function boot(): void {
     } else if (e.type === 'undecorated') {
       const d = e.decoration;
       if (d.place === place.id) {
-        decorGone.push({ id: decoKey(d) + `:gone${decorGone.length}`, kind: DECORATIONS[d.id]!.kind, x: d.x, z: d.z, rot: d.rot, scale: 1 });
+        decorGone = [{ id: decoKey(d) + `:gone`, kind: DECORATIONS[d.id]!.kind, x: d.x, z: d.z, rot: d.rot, scale: 1 }];
         redoDecorLayer(null);
         fx.settle(new THREE.Vector3(d.x, h(d.x, d.z) + 0.2, d.z));
         audio.play('click');
@@ -1071,7 +1149,6 @@ function boot(): void {
     save.opened = true;
     persist();
   }
-  void firstVisit;
 
   // --- graphics context loss (Lanternfall's handling): pause, rebake the sky light, carry on.
   let gfxLost = false;
@@ -1100,6 +1177,7 @@ function boot(): void {
   const smoother = new FrameSmoother();
   const governor = new ResolutionGovernor();
   const debug = $('debug');
+  debug.hidden = !new URLSearchParams(location.search).has('fps');
   const focus = new THREE.Vector3();
   const focus2 = new THREE.Vector3();
   let last = performance.now();
@@ -1148,7 +1226,7 @@ function boot(): void {
       decorNoteT = Math.max(0, decorNoteT - dt);
       chip.textContent = decorNoteT > 0 ? decorNote
         : touch ? ''
-        : decorAct ? `E · ${decorAct.label}${pick ? '   R · Turn   Q · Put back' : ''}   F · Done` : 'F · Done';
+        : decorAct ? `${key('E')} · ${decorAct.label}${pick ? `   ${key('R')} · Turn   ${key('Q')} · Put back` : ''}   ${key('F')} · Done` : `${key('F')} · Done`;
       if (intent.contextPressed && decorAct) decorAct.run();
     } else if (sitting && (moving || intent.contextPressed)) stand();
     else if (tea > 0 && (moving || intent.contextPressed)) endTea();
@@ -1158,7 +1236,7 @@ function boot(): void {
       contextBtn.classList.toggle('show', showCtx && input.lastKind === 'touch');
       contextBtn.textContent = target?.label ?? '';
       chip.textContent = showCtx
-        ? input.lastKind === 'touch' ? `Tap ${target!.label}` : input.lastKind === 'gamepad' ? `Ⓐ ${target!.label}` : `E · ${target!.label}`
+        ? input.lastKind === 'touch' ? `Tap ${target!.label}` : input.lastKind === 'gamepad' ? `Ⓐ ${target!.label}` : `${key('E')} · ${target!.label}`
         : '';
       if (intent.contextPressed && target && target.kind === 'context') (target as ContextTarget).act();
     }
@@ -1195,13 +1273,20 @@ function boot(): void {
     shared.uFocus.value.set(focus2.x, focus2.y, focus2.z, 1);
     for (const d of animals) { d.sim.update(dt, { x: walker.x, z: walker.z, speed: walker.speed, sitting: !!sitting || tea > 0 }); d.update(dt); }
     growth.update(dt);
+    findLayer.update(dt);
+    decorLayer.update(dt);
     murk += (murkTarget - murk) * (1 - Math.exp(-dt * 0.35));
     heal += (healTarget - heal) * (1 - Math.exp(-dt * 0.3));
     stage.setWaterMurk(murk);
     stage.setHeal(0.35 + 0.65 * heal);
     sitK += ((sitting || tea > 0 ? 1 : 0) - sitK) * (1 - Math.exp(-dt * 0.4));
-    ambTimer += dt;
-    if (ambTimer > 0.5) { ambTimer = 0; audio.setAmbience(ambienceMix(dayT, lvl, sitK, place.id === 'bamboo_grove' ? 'grove' : 'valley', season)); }
+    ambTimer += rawDt;
+    if (ambTimer > 0.25) {
+      ambTimer = 0;
+      audio.soundtrack({ grove: place.id === 'bamboo_grove', night, still: !!sitting || tea > 0,
+        memories: [...state.collection].filter(id => !!FINDS[id] || !!WORDS[id]).sort() });
+      audio.setAmbience(ambienceMix(dayT, lvl, sitK, place.id === 'bamboo_grove' ? 'grove' : 'valley', season));
+    }
     // The bell's sound, seen: a soft ring spreading over the ground (the game reads with sound off).
     if (bellRing.t >= 0) {
       bellRing.t += dt;
@@ -1232,6 +1317,13 @@ function boot(): void {
       for (let k = 0; k < LAMPS; k++) { const v = lit[k]; if (v) shared.uLamps.value[k]!.copy(v); else shared.uLamps.value[k]!.w = 0; }
     }
     const pixelScale = engine.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(engine.camera.fov) / 2));
+    const wandering = !sitting && tea <= 0 && !decorating && !travelling && !reading && !bookOpen && !mapOpen;
+    if (guide && (!guide.isAvailable() || state.collection.has(guide.id.split(':')[1]))) guide = null;
+    const nearby = guide ?? windTarget(contexts, state.collection, walker.x, walker.z);
+    windBtn.hidden = !nearby || !wandering;
+    if (windBtn.getAttribute('aria-pressed') !== String(!!guide)) windBtn.setAttribute('aria-pressed', String(!!guide));
+    const glint = nearby && Math.hypot(nearby.x - walker.x, nearby.z - walker.z) < 4 ? nearby : null;
+    wind.update(guide ? walker : glint ?? walker, wandering ? guide ?? glint : null, h, time, pixelScale, cam.reduced);
     mist.update(dt, mistTarget, pixelScale);
     stage.setFogDensity(stage.baseFog * (1 + (place.mist.fogBoost - 1) * mist.amount));
     fx.update(dt, time, pixelScale);
@@ -1268,6 +1360,7 @@ function boot(): void {
 
   // A tiny handle for the browser smoke test and for poking at things in devtools.
   (window as unknown as { __mb: unknown }).__mb = {
+    get guide() { return guide?.id ?? null; },
     get fps() { return fps; },
     get pos() { return { x: walker.x, z: walker.z }; },
     get speed() { return walker.speed; },
@@ -1330,6 +1423,8 @@ function boot(): void {
     /** Screenshots: settle the easing (software GL runs at a few fps) so the world shows its settled state. */
     settle() {
       growth.snap();
+      findLayer.snap();
+      decorLayer.snap();
       murk = murkTarget; heal = healTarget;
       mist.amount = mistTarget;
       for (const b of buildings.values()) b.update(10, time);
@@ -1355,14 +1450,13 @@ function boot(): void {
     /** Smoke tests and screenshots: put the caretaker somewhere. */
     teleport(x: number, z: number) { walker.x = x; walker.z = z; walker.vx = walker.vz = 0; },
     zoom(dir: 1 | -1) { cam.toggleZoom(dir); },
-    /** Phase 5: the season and palette (A7 trial), decorations, styles, finds and the book. */
+    /** Phase 5: the season and palette, decorations, styles, finds and the book. */
     get season() { return season; },
-    get palette() { return paletteId(); },
+    get palette() { return DEFAULT_PALETTE; },
     setSeason(id: string) {
       save.settings.season = isSeason(id) ? { mode: 'fixed', pick: id } : { mode: 'calendar', pick: seasonSetting().pick };
       setSeason(); showSeason();
     },
-    setPalette(id: string) { save.settings.palette = id; setSeason(); showSeason(); },
     get decorations() { return state.toFacts().decorations; },
     get styles() { return { ...state.styles }; },
     get finds() { return placeFinds.filter((f) => findTarget(f) > 0).map((f) => f.id); },

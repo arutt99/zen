@@ -1,10 +1,8 @@
 # Tasks
 
-**Current phase: 5, Seasons, collections, decorating — built, stopped at art decision point A7 (seasonal
-palettes) for the owner: pick Classic, Gentle or Bold (or a mix), see [`docs/phase5/README.md`](docs/phase5/README.md);
-then the gate check.** Phase 4 is done (owner, 2026-11-11). Only the PC frame-rate check stays open (not
-blocking). The gate first found the game **"way too quick"** (the whole journey in 1:30); see "Owner gate report"
-under Phase 4. (plan section 10)
+**Current checkpoint • Phase 5 playtest** (2026-12-14). The owner picked Bold for all four seasons.
+The two-place exploration build includes optional musical discoveries and quality-of-life improvements.
+The gate below still needs hands-on confirmation. Phase 4 was accepted on 2026-11-11.
 
 The owner reported the Phase 0 and Phase 1 gate checks passed on their phone and PC (2026-11-10).
 
@@ -353,7 +351,7 @@ with three candidate palettes side by side; no palette is locked and nothing els
   the build site. Saved per site; the default (timber) isn't stored
 - [x] Save v7 (v6 migrates): season, hemisphere, palette, decorations, styles
 - [x] Unit tests 87 → 98 (`tests/phase5.test.ts`); smoke test adds a seasons run (find, decorate, restyle, reload): all 6 smoke runs pass (software GL)
-- [ ] **Owner: decide A7** — Classic, Gentle or Bold, or a mix per season (e.g. Classic with Gentle's winter)
+- [x] **Owner decided A7** on 2026-12-14. Bold throughout.
 - [ ] **Owner:** gate check (below)
 
 ### Gate checklist (owner)
@@ -362,7 +360,14 @@ with three candidate palettes side by side; no palette is locked and nothing els
 - [ ] Nothing seasonal blocks progress (finds are extras; "Season: choose" reaches every one)
 - [~] (carried over) PC frame rate in Lanternfall+ — open, not blocking
 
-### Known Phase 5 gaps
+### Exploration playtest • 2026-12-14
+- [x] Use Bold throughout and remove the trial menu. Clear the foreground at the gate and retire winter lily pads.
+- [x] Follow the wind to a discovery, hear it in the score and replay it from Field notes.
+- [x] Persist the mixer, keyboard layout and accessibility options. Animate seasonal finds and decoration changes.
+- [ ] Check on a physical phone and PC. Try sitting and walking with headphones and with music turned down.
+- [ ] Check real device frame rates, home-screen launch and the complete unaided route before release.
+
+### Historical Phase 5 gaps (2026-11-11, before the exploration pass)
 - **A7 undecided**: after the pick, the unpicked palettes leave the code and the palette menu goes; then the
   per-season tuning pass (e.g. which trees stay green, the pond's lily pads in winter look like ice floes).
 - Day length doesn't change with the season (the day cycle is a spring day all year).

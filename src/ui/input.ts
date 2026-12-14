@@ -1,3 +1,4 @@
+import { actionCode } from '../data/keys';
 // Turns keyboard, gamepad and touch into the game's one move vector + one context action.
 // Also tracks whether the last input was a finger, for prompt wording (plan 6).
 
@@ -13,6 +14,7 @@ export class InputController {
   /** Phase 5: other keys (B the book, F decorate, R turn, Q put back). */
   onKey: ((code: string) => void) | null = null;
 
+  bindings: Record<string, string> = {};
   private keys = new Set<string>();
   private contextQueued = false;
   private padContextWas = false;
@@ -25,7 +27,7 @@ export class InputController {
 
   constructor(surface: HTMLElement, private readonly stickEl: HTMLElement, private readonly knobEl: HTMLElement) {
     window.addEventListener('keydown', (e) => this.keyDown(e));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => this.keys.delete(actionCode(e.code, this.bindings)));
     window.addEventListener('blur', () => this.keys.clear());
     surface.addEventListener('wheel', (e) => { e.preventDefault(); this.onZoom?.(e.deltaY > 0 ? 1 : -1); }, { passive: false });
     surface.addEventListener('pointerdown', (e) => this.pointerDown(e));
@@ -80,14 +82,17 @@ export class InputController {
   }
 
   private keyDown(e: KeyboardEvent): void {
+    if (e.code !== 'Escape' && document.querySelector('#menu.show')) return;
+    if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space') && e.target.matches('#book button, #book-btn, #wind, #menu-btn') && e.target.matches(':focus-visible')) return;
     if (e.repeat) return;
     this.lastKind = 'keyboard';
-    this.keys.add(e.code);
-    if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { this.contextQueued = true; e.preventDefault(); }
-    if (e.code === 'Escape') this.onMenu?.();
-    if (e.code === 'Minus' || e.code === 'NumpadSubtract') this.onZoom?.(1);
-    if (e.code === 'Equal' || e.code === 'NumpadAdd') this.onZoom?.(-1);
-    this.onKey?.(e.code);
+    const code = actionCode(e.code, this.bindings);
+    this.keys.add(code);
+    if (code === 'KeyE' || code === 'Space' || code === 'Enter') { this.contextQueued = true; e.preventDefault(); }
+    if (code === 'Escape') this.onMenu?.();
+    if (code === 'Minus' || code === 'NumpadSubtract') this.onZoom?.(1);
+    if (code === 'Equal' || code === 'NumpadAdd') this.onZoom?.(-1);
+    this.onKey?.(code);
   }
 
   private pointerDown(e: PointerEvent): void {

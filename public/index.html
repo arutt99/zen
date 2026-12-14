@@ -132,6 +132,39 @@
   .book .close { position: absolute; top: 10px; right: 10px; min-width: 48px; min-height: 48px; border: 0; border-radius: 14px;
     background: rgba(242,228,200,.9); font-size: 18px; color: var(--ink); }
   #boot-error { position: fixed; inset: 0; display: none; padding: 24px; background: var(--paper); white-space: pre-wrap; }
+  /* Deep green enamel and warm paper, shared by the journal and instruments. */
+  :root { --ink: #233e37; --paper: #faf1db; --gold: #eac384; }
+  button, select, input { cursor:pointer; accent-color:#336151; }
+  .corner, .context, #chip, .satchel, #menu-close, .book .close {
+    background: #183934ed; color: #fff5d9; border: 1px solid #f6dc9d99;
+    box-shadow: 0 3px 12px #14292240, inset 0 0 0 3px #183934, inset 0 0 0 4px #f6dc9d33;
+  }
+  .corner, .book .close { border-radius: 50%; }
+  .corner:hover, .corner[aria-pressed=true], #menu-close:hover { background: #40725e; color: #ffdf91; }
+  .corner svg { vertical-align: middle; }
+  .corner.wind { right: calc(env(safe-area-inset-right) + 186px); }
+  .corner.b3[hidden] ~ .wind { right: calc(env(safe-area-inset-right) + 128px); }
+  .item.full b { color: #ffda87; }
+  #intro { font: italic clamp(19px,2.1vw,31px)/1.45 Georgia,serif; text-shadow: 0 2px 4px #122c26, 0 0 14px #122c26; }
+  #menu .panel, .book .sheet, .words, .cost { background: var(--paper); box-shadow:0 14px 60px #14292250,inset 0 0 0 5px var(--paper),inset 0 0 0 6px #b78d5355; }
+  #menu .panel { width:min(390px,94vw); }
+  #menu label { align-items:center; margin:5px 0; }
+  #menu select { border:1px solid #bbab8b; border-radius:10px; padding:0 8px; background:#fffbef; color:var(--ink); max-width:60%; }
+  #menu input[type=checkbox] { width:21px; height:21px; }
+  #menu h2,.book h2 { font: 26px Georgia,serif; text-align:center; margin: 0 0 6px; }
+  #menu-close { width:100%; border-radius:12px; margin-top:12px; }
+  .book button.page, .book .cell { font:inherit; color:inherit; border:none; }
+  .book .cell:disabled { cursor:default; }
+  .book .cell:not(:disabled):hover, .book button.page:hover, .book .sounding { outline:2px solid #b88d42; background:#ffe9b9; }
+  .book .sounding { animation: chime 2.4s both; }
+  @keyframes chime { to { outline-color:transparent; background:#fffaf0; } }
+  .book p, #menu p.guide { font:italic 15px/1.4 Georgia,serif; text-align:center; margin:8px auto 16px; }
+  .words, .words.poem #words-lines { font-family:Georgia,serif; }
+  .words { width:max-content; }
+  .contrast #chip,.contrast .context,.contrast .corner { color:white; background:#081b16; border:2px solid white; }
+  .contrast .words,.contrast .cost,.contrast #intro.show { background:#fff; color:black; text-shadow:none; }
+  .large #chip,.large .context,.large .words,.large .words.poem #words-lines,.large .cost,.large .cost .name,.large .book .pages { font-size:21px; }
+  .reduced * { transition:none!important; animation:none!important; }
 </style>
 </head>
 <body>
@@ -149,6 +182,7 @@
   <button class="corner" id="menu-btn" aria-label="Menu">☰</button>
   <button class="corner b2" id="book-btn" aria-label="Collection book"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v14" stroke="currentColor" stroke-width="1.6"/></svg></button>
   <button class="corner b3" id="decor-btn" aria-label="Decorate" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21v-7M12 14c-4 0-6-3-6-6 3 0 6 2 6 6zM12 14c4 0 6-3 6-7-3 0-6 3-6 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 21h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <button class="corner wind" id="wind" title="Listen to the wind (L)" aria-label="Follow the wind to a discovery" aria-pressed="false" hidden><svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 10h10a3 3 0 1 0-3-3M2 14h20a3 3 0 1 0-3-3M6 18h10a3 3 0 1 1-3 3"/></svg></button>
   <div class="tray" id="decor-tray"></div>
   <button class="rot" id="decor-rot" aria-label="Turn" hidden>⟳</button>
   <button class="context" id="context-btn">Sit</button>
@@ -160,6 +194,12 @@
     <h2 style="margin:0 0 8px">Settings</h2>
     <label>Quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
     <label>Sound <select id="sound"><option value="on">On</option><option value="off">Off</option></select></label>
+    <label class="range">Music <input type="range" id="music"></label>
+    <label class="range">Nature <input type="range" id="ambience"></label>
+    <label class="range">Effects <input type="range" id="effects"></label>
+    <label>Gentle camera &amp; less motion <input type="checkbox" id="reduced"></label>
+    <label>High contrast prompts <input type="checkbox" id="contrast"></label>
+    <label>Large print <input type="checkbox" id="large"></label>
     <div id="art-trial" hidden>
       <h3 style="margin:14px 0 4px;font-size:15px">Art trial (decided; shown with ?trial)</h3>
       <label>Look <select id="look"></select></label>
@@ -170,10 +210,13 @@
     <label>Season <select id="season-mode"></select></label>
     <p class="note">Now: <span id="season-now"></span></p>
     <label>Hemisphere <select id="hemisphere"><option value="north">Northern</option><option value="south">Southern</option></select></label>
-    <label>Season palette <select id="palette"></select></label>
-    <p class="note"><span id="palette-note"></span> (A7 trial: not decided yet)</p>
     <label>Time <select id="time-mode"><option value="clock">Follow my clock</option><option value="day">Always day</option><option value="fixed">Choose</option></select></label>
     <label class="range"><input type="range" id="time-at" min="0" max="999" step="1"><span id="time-label"></span></label>
+    <details><summary>Keyboard controls</summary>
+      <p class="note">Choosing a letter already in use swaps the two keys.</p>
+      <div id="keys"></div><button id="reset-keys">Reset keys</button>
+    </details>
+    <p class="guide">Walk close to gather and build. Tap the wind or press <span id="listen-key">L</span> to follow a glimmer. Read or look with <span id="action-key">E</span> or the round prompt.</p>
     <button id="menu-close">Close</button>
   </div>
 </div>
@@ -195,6 +238,8 @@
 </div>
 <div class="book" id="book" role="dialog" aria-label="Collection book">
   <div class="sheet">
+    <h2>Field notes</h2>
+    <p>Touch a find or a page to hear its melody.</p>
     <div class="seasons" id="book-seasons"></div>
     <h3>♡</h3>
     <div class="friends" id="book-friends"></div>

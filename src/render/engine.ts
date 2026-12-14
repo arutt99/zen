@@ -281,7 +281,9 @@ export class Engine {
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.quality.dpr) * this.renderScale;
+    // A touch device on Medium has a smaller initial fill budget. High and Ultra stay available.
+    const cap = this.qualityId === 'medium' && matchMedia('(pointer: coarse)').matches ? 1.5 : this.quality.dpr;
+    const dpr = Math.min(window.devicePixelRatio || 1, cap) * this.renderScale;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(dpr);

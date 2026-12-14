@@ -1,5 +1,5 @@
 // Phase 5: seasons, collections, decorating. The calendar and hemisphere, seasonal presets for every candidate
-// palette (A7 is undecided, so all three are checked the same way), seasonal finds (reachable, one season
+// palette, seasonal finds (reachable, one season
 // each, never needed), the collection book's derived friends, decorating rules (allowed ground, room, never
 // cutting off anything the game needs), building styles as facts, save v7, and the seasonal ambience.
 import { test } from 'node:test';
@@ -34,7 +34,7 @@ const lum = (c: number) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255
 test('data is valid with seasons, finds and decorations in it', () => {
   assert.deepEqual(validateData(), []);
   assert.ok(PALETTES[DEFAULT_PALETTE]);
-  assert.equal(PALETTE_IDS.length, 3, 'A7 is undecided: three candidate palettes are on trial');
+  assert.deepEqual(PALETTE_IDS, ['bold']);
 });
 
 test('the calendar picks the season by month, the southern hemisphere six months on', () => {
@@ -222,7 +222,7 @@ test('save v7: seasons, hemisphere, palette, decorations and styles; v6 saves mi
   assert.deepEqual(odd.styles, { shelter: 'temple' });
   assert.deepEqual(odd.settings.season, { mode: 'fixed', pick: 'spring' });
   assert.equal(odd.settings.hemisphere, 'north');
-  assert.equal(odd.settings.palette, 'bold');
+  assert.ok(!('palette' in odd.settings));
 });
 
 test('ambience follows the season: hushed winter, loud summer nights, windier autumn', () => {
